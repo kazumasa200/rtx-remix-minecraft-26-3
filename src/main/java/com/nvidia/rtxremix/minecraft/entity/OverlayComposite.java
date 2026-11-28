@@ -134,6 +134,53 @@ final class OverlayComposite {
         return true;
     }
 
+    /**
+     * Whether every part of {@code overlay} is a cuboid of {@code base} grown by at most
+     * {@link #MAX_SHELL_GROWTH} model pixels, with the same texture coordinates, hung off a
+     * bone with the same transform: horse armour wraps the horse so, a tenth of a pixel out,
+     * and wolf armour the wolf. A ray through the shell's empty texels was continued past
+     * that gap into the body and showed the inside of the shell, black (#41). Painted into
+     * the body's texture the shell has no gap to cross.
+     */
+    static boolean wrapsBase(RemixCapturingConsumer base, RemixCapturingConsumer overlay, float[] boneData) {
+        int parts = overlay.getPartCount();
+        if (parts == 0) return false;
+        for (int p = 0; p < parts; p++) {
+            ModelPart.Polygon[] sides = overlay.getPartSides(p);
+            if (sides == null) return false;
+            boolean found = false;
+            for (int q = 0; q < base.getPartCount() && !found; q++) {
+                found = grownCuboid(base.getPartSides(q), sides)
+                        && sameBone(boneData, overlay.getPartBone(p), base.getPartBone(q));
+            }
+            if (!found) return false;
+        }
+        return true;
+    }
+
+    /** Model pixels a shell may stand off the cuboid it wraps; horse armour is 0.1, wolf armour 0.2. */
+    static final float MAX_SHELL_GROWTH = 0.25f;
+
+    static boolean grownCuboid(ModelPart.Polygon[] base, ModelPart.Polygon[] shell) {
+        if (base == null || base.length != shell.length) return false;
+        for (int i = 0; i < base.length; i++) {
+            ModelPart.Vertex[] vb = base[i].vertices();
+            ModelPart.Vertex[] vs = shell[i].vertices();
+            if (vb.length != vs.length) return false;
+            for (int j = 0; j < vb.length; j++) {
+                ModelPart.Vertex b = vb[j];
+                ModelPart.Vertex s = vs[j];
+                if (b.u() != s.u() || b.v() != s.v()
+                        || Math.abs(b.x() - s.x()) > MAX_SHELL_GROWTH
+                        || Math.abs(b.y() - s.y()) > MAX_SHELL_GROWTH
+                        || Math.abs(b.z() - s.z()) > MAX_SHELL_GROWTH) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     static boolean sameVertices(RemixCapturingConsumer a, int partA, RemixCapturingConsumer b, int partB) {
         int count = a.getPartVertexCount(partA);
         if (count == 0 || count != b.getPartVertexCount(partB)) return false;

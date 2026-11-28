@@ -882,7 +882,11 @@ public class RemixEntitySubmitter {
             Identifier texture = layer.textureId();
             if (layer == body || texture == null || texture.equals(body.textureId())
                     || RenderLayerUtils.surfaceMode(layer.renderLayer()) != RenderLayerUtils.SurfaceMode.CUTOUT
-                    || !OverlayComposite.repeatsBase(body.consumer(), layer.consumer(), result.boneData())) {
+                    || !OverlayComposite.repeatsBase(body.consumer(), layer.consumer(), result.boneData())
+                            // A shell a hair out, as horse armour is, paints in only where its
+                            // texture is laid out on the body's, the same size (#41).
+                            && !(OverlayComposite.wrapsBase(body.consumer(), layer.consumer(), result.boneData())
+                                    && overlayCoverage(body.textureId(), texture) != OVERLAY_COVERAGE_UNKNOWN)) {
                 continue;
             }
             overlayTextures[count] = texture;

@@ -816,6 +816,10 @@ keyed by owner, category, layer, and part; strips and beams stream transient
 meshes per frame. `OverlayComposite` paints cutout overlay layers, such as a
 villager's profession, a sheep's wool or a GeckoLib model's layer drawn again
 vertex by vertex, into a copy of the body texture so they do not render black.
+A shell that wraps the body a hair out with the body's texture layout, as horse
+and wolf armour do a tenth or a fifth of a pixel out, is painted in too
+(`OverlayComposite.wrapsBase`, #41): a ray through its holes was continued past
+that gap into the body and saw the inside of the shell.
 A cutout layer that repeats another layer but is not painted into the body, such
 as dyed leather's undyed overlay, whose base takes its dye part by part, and an
 armour trim, which repeats its piece's geometry from a paletted atlas or from a

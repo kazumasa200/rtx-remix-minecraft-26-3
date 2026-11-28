@@ -34,6 +34,8 @@ also part of every mod file name.
 - With Shoulder Surfing's player transparency on, iron armour no longer vanishes
   and netherite no longer turns pink with RTX on. The fade near the camera does
   not show with RTX on, as for the player's skin (#40)
+- Horse armour shows the horse through its holes, as without RTX, instead of
+  black patches at the chest and the neck (#41)
 
 ## 0.4.0-pre.11 - 2026-11-15
 

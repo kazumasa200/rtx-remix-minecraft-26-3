@@ -103,6 +103,17 @@ class OverlayCompositeTest {
         assertFalse(OverlayComposite.sameCuboid(a, null));
     }
 
+    @Test
+    void aShellAHairOutWrapsTheCuboidButArmourAPixelOutDoesNot() {
+        ModelPart.Polygon[] body = {quad(0f, 0f)};
+        // Horse armour stands a tenth of a pixel off the horse; a helmet stands a whole pixel off.
+        assertTrue(OverlayComposite.grownCuboid(body, new ModelPart.Polygon[] {quad(0.1f, 0f)}));
+        assertTrue(OverlayComposite.grownCuboid(body, body));
+        assertFalse(OverlayComposite.grownCuboid(body, new ModelPart.Polygon[] {quad(1f, 0f)}));
+        assertFalse(OverlayComposite.grownCuboid(body, new ModelPart.Polygon[] {quad(0.1f, 0.5f)}));
+        assertFalse(OverlayComposite.grownCuboid(null, body));
+    }
+
     /** Two bones with the same identity transform, as two layers of one model see them. */
     private static final float[] BONES = {
             1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0,
