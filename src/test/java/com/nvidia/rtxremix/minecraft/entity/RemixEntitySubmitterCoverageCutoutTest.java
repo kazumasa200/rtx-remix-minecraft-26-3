@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import static com.nvidia.rtxremix.minecraft.entity.RenderLayerUtils.SurfaceMode.CUTOUT;
 import static com.nvidia.rtxremix.minecraft.entity.RenderLayerUtils.SurfaceMode.DECAL;
+import static com.nvidia.rtxremix.minecraft.entity.RenderLayerUtils.SurfaceMode.EMISSIVE;
 import static com.nvidia.rtxremix.minecraft.entity.RenderLayerUtils.SurfaceMode.TRANSLUCENT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -53,8 +54,27 @@ class RemixEntitySubmitterCoverageCutoutTest {
                 Identifier.fromNamespaceAndPath("minecraft", "paletted/overflow_0"), CUTOUT, false));
         assertEquals(CUTOUT, RemixEntitySubmitter.decalSurfaceMode(
                 Identifier.fromNamespaceAndPath("example", "paletted/atlas_0"), CUTOUT, false));
+        // A pack's trim coloured in advance, which the game draws as a texture of its own.
+        assertEquals(DECAL, RemixEntitySubmitter.decalSurfaceMode(Identifier.fromNamespaceAndPath(
+                "minecraft", "textures/trims/entity/humanoid/coast_emerald.png"), CUTOUT, false));
+        assertEquals(DECAL, RemixEntitySubmitter.decalSurfaceMode(Identifier.fromNamespaceAndPath(
+                "example", "textures/trims/entity/humanoid_leggings/wave_jade.png"), CUTOUT, false));
         assertEquals(1, RemixEntitySubmitter.cutoutAlphaReferenceValue(
                 Identifier.fromNamespaceAndPath("minecraft", "paletted/atlas_0")));
+    }
+
+    @Test
+    void armourDrawnTranslucentCutsOut() {
+        Identifier iron = Identifier.fromNamespaceAndPath("minecraft", "textures/entity/equipment/humanoid/iron.png");
+        Identifier modded = Identifier.fromNamespaceAndPath("example", "textures/entity/equipment/humanoid/jade.png");
+        Identifier trim = Identifier.fromNamespaceAndPath("minecraft", "paletted/atlas_0");
+        Identifier ghost = Identifier.fromNamespaceAndPath("minecraft", "textures/entity/ghast/ghast.png");
+        assertEquals(CUTOUT, RemixEntitySubmitter.equipmentSurfaceMode(iron, TRANSLUCENT));
+        assertEquals(CUTOUT, RemixEntitySubmitter.equipmentSurfaceMode(modded, TRANSLUCENT));
+        assertEquals(DECAL, RemixEntitySubmitter.decalSurfaceMode(trim,
+                RemixEntitySubmitter.equipmentSurfaceMode(trim, TRANSLUCENT), false));
+        assertEquals(TRANSLUCENT, RemixEntitySubmitter.equipmentSurfaceMode(ghost, TRANSLUCENT));
+        assertEquals(EMISSIVE, RemixEntitySubmitter.equipmentSurfaceMode(iron, EMISSIVE));
     }
 
     @Test

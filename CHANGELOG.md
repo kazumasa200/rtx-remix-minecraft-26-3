@@ -27,9 +27,13 @@ also part of every mod file name.
   and rain included, instead of the previous one turned upside down under the
   hotbar and chat.
 - Trimmed armour, the dyed leather helmet, tunic, pants and boots, and dyed
-  leather horse armour no longer render black with RTX on. The trim and
-  leather's undyed details now lie on the armour as decals, and horse armour's
-  straps are painted into its dyed layer (#39)
+  leather horse armour no longer render black with RTX on, with a pack that ships
+  its trims already coloured, such as SPBR, too. The trim and leather's undyed
+  details now lie on the armour as decals, and horse armour's straps are painted
+  into its dyed layer (#39)
+- With Shoulder Surfing's player transparency on, iron armour no longer vanishes
+  and netherite no longer turns pink with RTX on. The fade near the camera does
+  not show with RTX on, as for the player's skin (#40)
 
 ## 0.4.0-pre.11 - 2026-11-15
 

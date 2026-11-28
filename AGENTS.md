@@ -818,10 +818,14 @@ villager's profession, a sheep's wool or a GeckoLib model's layer drawn again
 vertex by vertex, into a copy of the body texture so they do not render black.
 A cutout layer that repeats another layer but is not painted into the body, such
 as dyed leather's undyed overlay, whose base takes its dye part by part, and an
-armour trim, which repeats its piece's geometry from a paletted atlas, draw as
+armour trim, which repeats its piece's geometry from a paletted atlas or from a
+trim a pack ships already coloured under `textures/trims/` (SPBR), draw as
 no-offset decals instead (`SurfaceMode.DECAL`, `decalSurfaceMode`), as a map's
-decorations do. A repeating layer becomes a decal only where its texels all lie
-on its base's (`overlayCoverage`). A horse's leather armour fills the holes of
+decorations do. Armour a mod draws through a translucent program, as Shoulder
+Surfing does for every piece while its player transparency is on, cuts out
+instead (`equipmentSurfaceMode`, #40): blended, iron armour vanished. A
+repeating layer becomes a decal only where its texels all lie on its base's
+(`overlayCoverage`). A horse's leather armour fills the holes of
 its dyed layer with its straps, which as a decal had no surface under them, so
 they are painted into the dyed layer's texture with its dye baked in
 (`OverlayComposite.texture` with a base tint), and the layer draws white; that

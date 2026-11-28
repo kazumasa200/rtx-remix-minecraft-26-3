@@ -142,6 +142,8 @@ public class RemixEntitySubmitter {
             Identifier.fromNamespaceAndPath("minecraft", "textures/atlas/map_decorations.png");
     private static final String DYNAMIC_MAP_TEXTURE_PREFIX = "dynamic/map/";
     private static final String PALETTED_TEXTURE_PREFIX = "paletted/";
+    private static final String EQUIPMENT_TEXTURE_PREFIX = "textures/entity/equipment/";
+    private static final String TRIM_TEXTURE_PREFIX = "textures/trims/";
     private static final EntityMaterialKey BEDS_ATLAS_MATERIAL_KEY =
             new EntityMaterialKey(BEDS_ATLAS_TEXTURE, RenderLayerUtils.SurfaceMode.OPAQUE);
     static final InstanceInfoBlendEXT VERTEX_COLOR_MODULATE =
@@ -927,7 +929,8 @@ public class RemixEntitySubmitter {
             RemixVertexConsumerProvider.CapturedLayer layer = layers.get(i);
             Identifier texture = layer.textureId();
             if (texture == null || BlockTextureManager.BLOCK_ATLAS_ID.equals(texture)
-                    || RenderLayerUtils.surfaceMode(layer.renderLayer()) != RenderLayerUtils.SurfaceMode.CUTOUT) {
+                    || equipmentSurfaceMode(texture, RenderLayerUtils.surfaceMode(layer.renderLayer()))
+                            != RenderLayerUtils.SurfaceMode.CUTOUT) {
                 continue;
             }
             for (int j = 0; j < i; j++) {
@@ -1024,7 +1027,8 @@ public class RemixEntitySubmitter {
         boolean vanillaPlayerSkinLayer = result.owner() instanceof Player
                 && renderLayer == RenderTypes.entityTranslucent(texId);
         RenderLayerUtils.SurfaceMode surfaceMode = decalSurfaceMode(texId,
-                playerSkinSurfaceMode(layerMode, vanillaPlayerSkinLayer), overEarlierLayer);
+                playerSkinSurfaceMode(equipmentSurfaceMode(texId, layerMode), vanillaPlayerSkinLayer),
+                overEarlierLayer);
         if (vanillaPlayerSkinLayer && RemixFirstPersonPass.isViewModelCapture(result)) {
             texId = FirstPersonSleeves.flattenedTexture(texId);
         }
@@ -1137,6 +1141,24 @@ public class RemixEntitySubmitter {
             case GLASS -> BlockTextureManager.L_GLASS;
             default -> BlockTextureManager.L_CUTOUT;
         };
+    }
+
+    /**
+     * Armour a mod draws through a translucent program cuts out instead. Shoulder Surfing
+     * draws every piece and trim so while its player transparency is on, to fade the player
+     * near the camera; blended, the runtime showed iron armour not at all and netherite pink
+     * (#40). The fade is lost, as it is for the player's skin ({@link #playerSkinSurfaceMode}).
+     */
+    static RenderLayerUtils.SurfaceMode equipmentSurfaceMode(Identifier textureId,
+                                                             RenderLayerUtils.SurfaceMode capturedMode) {
+        return capturedMode == RenderLayerUtils.SurfaceMode.TRANSLUCENT && isEquipmentTexture(textureId)
+                ? RenderLayerUtils.SurfaceMode.CUTOUT
+                : capturedMode;
+    }
+
+    /** An armour piece's texture, any mod's, or a trim's ({@link #isTrimTexture}). */
+    static boolean isEquipmentTexture(Identifier textureId) {
+        return textureId.getPath().startsWith(EQUIPMENT_TEXTURE_PREFIX) || isTrimTexture(textureId);
     }
 
     /**
@@ -1357,10 +1379,10 @@ public class RemixEntitySubmitter {
      * of its owner, the surface mode it has otherwise. Map decorations are already
      * positioned just above the map by Minecraft, so they are no-offset decals rather than
      * independent surfaces that can shadow the map below. An armour trim is the armour
-     * piece's geometry again, textured from a paletted atlas with other coordinates, so it
-     * cannot be painted into the piece's texture ({@link OverlayComposite}); drawn as a
-     * shell, a ray through its empty texels went on into the piece and the armour showed
-     * black (#39). The same holds for a layer that repeats an earlier one
+     * piece's geometry again, textured from a paletted atlas with other coordinates, or from
+     * a trim a pack ships already coloured ({@link #isTrimTexture}), so it cannot be painted
+     * into the piece's texture ({@link OverlayComposite}); drawn as a shell, a ray through
+     * its empty texels went on into the piece and the armour showed black (#39). The same holds for a layer that repeats an earlier one
      * ({@link #collectDecalLayers}). As decals the runtime folds them into the surface
      * beneath.
      */
@@ -1369,11 +1391,22 @@ public class RemixEntitySubmitter {
                                                          boolean overEarlierLayer) {
         boolean decal = overEarlierLayer
                 || MAP_DECORATIONS_ATLAS_TEXTURE.equals(textureId)
-                || Identifier.DEFAULT_NAMESPACE.equals(textureId.getNamespace())
-                        && textureId.getPath().startsWith(PALETTED_TEXTURE_PREFIX);
+                || isTrimTexture(textureId);
         return decal && surfaceMode == RenderLayerUtils.SurfaceMode.CUTOUT
                 ? RenderLayerUtils.SurfaceMode.DECAL
                 : surfaceMode;
+    }
+
+    /**
+     * A trim's texture: the paletted atlases vanilla paints trims into, or a trim a pack
+     * ships already coloured, as SPBR does with {@code trims/entity/humanoid/coast_emerald},
+     * which the game draws as a texture of its own.
+     */
+    static boolean isTrimTexture(Identifier textureId) {
+        String path = textureId.getPath();
+        return path.startsWith(TRIM_TEXTURE_PREFIX)
+                || Identifier.DEFAULT_NAMESPACE.equals(textureId.getNamespace())
+                        && path.startsWith(PALETTED_TEXTURE_PREFIX);
     }
 
     /**
