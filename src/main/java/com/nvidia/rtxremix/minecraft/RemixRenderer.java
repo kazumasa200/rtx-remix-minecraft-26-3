@@ -13,6 +13,7 @@ import com.nvidia.rtxremix.PresentInfo;
 import com.nvidia.rtxremix.RemixAPI;
 import com.nvidia.rtxremix.RemixException;
 import com.nvidia.rtxremix.StartupInfo;
+import com.nvidia.rtxremix.minecraft.util.FailureLogThrottle;
 import com.nvidia.rtxremix.minecraft.asset.RemixInstanceStore;
 import com.nvidia.rtxremix.minecraft.asset.RemixLightStore;
 import com.nvidia.rtxremix.minecraft.asset.RemixMaterial;
@@ -158,6 +159,22 @@ public class RemixRenderer {
     private GlInterop interopGlVk = null;
     
     private boolean submitFrameCalled = false;
+    /**
+     * One per step of the frame that continues past a failure, and one for the frame itself:
+     * a persistent failure logs once rather than every frame (a broken light logged 4,000
+     * traces in a minute).
+     */
+    private final FailureLogThrottle lightFailures = new FailureLogThrottle(LOGGER, "Light update");
+    private final FailureLogThrottle chunkFailures = new FailureLogThrottle(LOGGER, "Chunk update");
+    private final FailureLogThrottle lodFailures = new FailureLogThrottle(LOGGER, "LOD terrain update");
+    private final FailureLogThrottle entityFailures = new FailureLogThrottle(LOGGER, "Entity rendering");
+    private final FailureLogThrottle outlineFailures = new FailureLogThrottle(LOGGER, "Block outline rendering");
+    private final FailureLogThrottle skyFailures = new FailureLogThrottle(LOGGER, "Sky rendering");
+    private final FailureLogThrottle cloudFailures = new FailureLogThrottle(LOGGER, "Cloud rendering");
+    private final FailureLogThrottle frameFailures = new FailureLogThrottle(LOGGER, "Frame rendering");
+    private final FailureLogThrottle[] failureLogs = {
+            lightFailures, chunkFailures, lodFailures, entityFailures,
+            outlineFailures, skyFailures, cloudFailures, frameFailures};
     private boolean presentFailureLogged = false;
     private int presentedFrames = 0;
 
@@ -199,6 +216,8 @@ public class RemixRenderer {
     private RemixWeatherRenderer weatherRenderer;
     private final LensEffects lensEffects = new LensEffects();
     private float farPlane = 1000.0f;
+    private float nearPlane = 0.05f;
+    private final OrthographicView orthographicView = new OrthographicView();
     private final RainSurfaces rainSurfaces = new RainSurfaces();
     private final Puddles puddles = new Puddles();
     private final ExecutorService particleExecutor = Executors.newSingleThreadExecutor(runnable -> {
@@ -625,7 +644,7 @@ public class RemixRenderer {
         if (weatherRenderer != null) weatherRenderer.cleanup();
         puddles.destroy();
         if (chunkManager != null) chunkManager.clear();
-        if (lodTerrain != null) lodTerrain.clear();
+        if (lodTerrain != null) lodTerrain.reloadTextures();
         if (textureManager != null) textureManager.reload();
         if (skyRenderer != null) skyRenderer.reloadResources();
         if (cloudRenderer != null) {
@@ -827,9 +846,16 @@ public class RemixRenderer {
         LOGGER.info("Scene origin moved to ({}, {})", origin.x(), origin.z());
     }
 
-    public void renderAndSubmitFrame() {
+    /**
+     * Builds and submits this frame's scene.
+     *
+     * @return whether the scene was submitted. When it was not, the shared image still holds
+     *     the composite the last present copied into it, and compositing that again turned it
+     *     upside down under the new HUD every frame, so the caller composites nothing.
+     */
+    public boolean renderAndSubmitFrame() {
         if (!initialized || remixApi == null) {
-            return;
+            return false;
         }
 
         joinBurstHold.onFrame(System.nanoTime());
@@ -844,6 +870,7 @@ public class RemixRenderer {
 
         CompletableFuture<ParticleRenderResult> particleFuture = null;
         boolean entityFrameClosed = false;
+        boolean submitted = false;
         try (ProfileScope frameScope = ProfileScope.begin("renderAndSubmitFrame")) {
             Minecraft client = Minecraft.getInstance();
             ClientLevel world = client.level;
@@ -855,7 +882,7 @@ public class RemixRenderer {
                 // Closed by the finally, like the RTX-disabled branch below. endFrame is not
                 // idempotent: it re-adds elapsed from the same frame start and refolds min,
                 // max and the frame count.
-                return;
+                return false;
             }
 
             // RTX disabled: hand all rendering back to vanilla's GL path. Skip every
@@ -872,7 +899,7 @@ public class RemixRenderer {
                 // A payload prepared before the toggle holds world-space vertices from the
                 // old camera position; publishing it on re-enable would draw stale geometry.
                 discardPendingParticleFrame();
-                return;
+                return false;
             }
 
             // Submit the prepared frame from the previous render call before dispatching
@@ -906,6 +933,8 @@ public class RemixRenderer {
                 // one-frame lag between a spinning beacon and its beam.
                 lightManager.updateEntityLights(world, camera, tickDelta);
                 lightManager.updateLights(world);
+            } catch (RuntimeException e) {
+                lightFailures.noteFailure("updating lights", e);
             } finally {
                 perfTimer.end(perfLights);
             }
@@ -914,12 +943,12 @@ public class RemixRenderer {
                 try {
                     chunkManager.updateVisibleChunks(world, cameraPos, perfTimer, perfChunkGen, perfChunkDraw);
                 } catch (Exception e) {
-                    LOGGER.error("Error updating chunks", e);
+                    chunkFailures.noteFailure("updating chunks", e);
                 }
                 try (ProfileScope lodScope = ProfileScope.begin("LOD terrain")) {
                     lodTerrain.update(remixApi, cameraPos, textureManager, true, chunkManager);
                 } catch (Exception e) {
-                    LOGGER.error("Error updating LOD terrain", e);
+                    lodFailures.noteFailure("updating LOD terrain", e);
                 }
                 if (textureManager != null) {
                     rainSurfaces.update(world, tickDelta, textureManager);
@@ -961,7 +990,7 @@ public class RemixRenderer {
                         perfTimer.count(cntEntOffReused, stats.offFrustumReused());
                         perfTimer.count(cntEntPoolSize, stats.poolSize());
                     } catch (Exception e) {
-                        LOGGER.error("Error rendering entities", e);
+                        entityFailures.noteFailure("rendering entities", e);
                     } finally {
                         perfTimer.end(perfEntities);
                     }
@@ -987,7 +1016,7 @@ public class RemixRenderer {
                 try (ProfileScope blockOutlineScope = ProfileScope.begin("BlockOutline")) {
                     blockOutlinePass.submit();
                 } catch (Exception e) {
-                    LOGGER.error("Error rendering targeted-block outline", e);
+                    outlineFailures.noteFailure("rendering the targeted-block outline", e);
                 }
             }
 
@@ -997,7 +1026,7 @@ public class RemixRenderer {
                 try (ProfileScope skyScope = ProfileScope.begin("Sky")) {
                     skyRenderer.render(world, cameraPos, tickDelta);
                 } catch (Exception e) {
-                    LOGGER.error("Error rendering sky", e);
+                    skyFailures.noteFailure("rendering the sky", e);
                 } finally {
                     perfTimer.end(perfSky);
                 }
@@ -1020,7 +1049,7 @@ public class RemixRenderer {
                             .drawCalls(cloudRenderer.getLastDrawCount())
                             .vertexCount(cloudRenderer.getLastVertexCount());
                 } catch (Exception e) {
-                    LOGGER.error("Error rendering clouds", e);
+                    cloudFailures.noteFailure("rendering clouds", e);
                 } finally {
                     perfTimer.end(perfClouds);
                 }
@@ -1059,6 +1088,7 @@ public class RemixRenderer {
             try (ProfileScope submitScope = ProfileScope.begin("Submit")) {
                 submitFrame();
                 submitFrameCalled = true;
+                submitted = true;
             } finally {
                 perfTimer.end(perfSubmit);
             }
@@ -1069,10 +1099,9 @@ public class RemixRenderer {
             particleFuture = null;
 
         } catch (RemixException e) {
-            LOGGER.error("Remix error during frame render: {} (code: {})",
-                e.getMessage(), e.getErrorCode(), e);
+            frameFailures.noteFailure("in Remix during frame render (code " + e.getErrorCode() + ")", e);
         } catch (Exception e) {
-            LOGGER.error("Error during frame render", e);
+            frameFailures.noteFailure("during frame render; the frame is not submitted", e);
         } finally {
             // In-place capture during vanilla's world render opens the entity frame before
             // this method runs, so a frame that aborts above the bracket would otherwise
@@ -1094,7 +1123,9 @@ public class RemixRenderer {
             }
             perfTimer.endFrame();
             benchmarkController.onFrameEnd(perfTimer);
+            for (FailureLogThrottle log : failureLogs) log.endFrame();
         }
+        return submitted;
     }
 
     /**
@@ -1352,19 +1383,6 @@ public class RemixRenderer {
             WorldCameraAxes.Axes axes = WorldCameraAxes.fromCamera(
                     camera.forwardVector(), camera.leftVector(), camera.upVector());
             Matrix4f levelPose = LevelViewPose.consume();
-            float sceneX = SceneSpace.x(pos.x);
-            float sceneY = SceneSpace.y(pos.y);
-            float sceneZ = SceneSpace.z(pos.z);
-            LevelViewPose.PlacedCamera placed = LevelViewPose.place(axes, sceneX, sceneY, sceneZ, levelPose);
-            float forwardX = placed.axes().forwardX();
-            float forwardY = placed.axes().forwardY();
-            float forwardZ = placed.axes().forwardZ();
-            float rightX = placed.axes().rightX();
-            float rightY = placed.axes().rightY();
-            float rightZ = placed.axes().rightZ();
-            float upX = placed.axes().upX();
-            float upY = placed.axes().upY();
-            float upZ = placed.axes().upZ();
 
             Minecraft client = Minecraft.getInstance();
             float worldFov = camera.getFov();
@@ -1372,14 +1390,27 @@ public class RemixRenderer {
             int height = client.getWindow().getHeight();
             float aspect = (float) width / (float) height;
             float lodRadius = lodTerrain != null ? lodTerrain.radiusBlocks() : 0f;
+            float farPlane = Math.max(1000.0f, lodRadius * 1.25f);
+
+            // An orthographic view is drawn from far behind the game's camera (OrthographicView),
+            // without the level's pose or the portal warp. The lens and the weather below keep
+            // the game's camera: neither draws in that view.
+            orthographicView.update(camera);
+            boolean orthographic = orthographicView.active();
+            float sceneX = SceneSpace.x(pos.x);
+            float sceneY = SceneSpace.y(pos.y);
+            float sceneZ = SceneSpace.z(pos.z);
+            LevelViewPose.PlacedCamera placed = LevelViewPose.place(
+                    axes, sceneX, sceneY, sceneZ, orthographic ? null : levelPose);
+            float portalIntensity = orthographic ? 0.0f : portalWarpIntensity(client);
+            float spinningAngle = client.gameRenderer.gameRenderState().levelRenderState.playerRenderState.spinningEffectAngle;
+
             if (weatherRenderer != null) {
                 weatherRenderer.updateCamera(
                         camera,
                         worldFov,
                         aspect);
             }
-            float farPlane = Math.max(1000.0f, lodRadius * 1.25f);
-            this.farPlane = farPlane;
             LightManager.SkyLightState sky = lightManager != null
                     ? lightManager.getSkyLightState() : LightManager.SkyLightState.empty();
             // Only a sky with a lit sun draws its starburst; the empty state's sun points up.
@@ -1389,25 +1420,43 @@ public class RemixRenderer {
             }
             lensEffects.updateCamera(camera, client.level, worldFov, aspect, farPlane, sunDirection);
 
-            float portalIntensity = portalWarpIntensity(client);
+            float nearPlane = 0.05f;
+            double x = pos.x;
+            double y = pos.y;
+            double z = pos.z;
+            if (orthographic) {
+                float back = orthographicView.distance();
+                float right = orthographicView.centerX();
+                float above = orthographicView.centerY();
+                x += -axes.forwardX() * back + axes.rightX() * right + axes.upX() * above;
+                y += -axes.forwardY() * back + axes.rightY() * right + axes.upY() * above;
+                z += -axes.forwardZ() * back + axes.rightZ() * right + axes.upZ() * above;
+                worldFov = orthographicView.fovYDegrees();
+                aspect = orthographicView.aspect();
+                nearPlane = orthographicView.nearPlane();
+                farPlane += back;
+            }
+            this.farPlane = farPlane;
+            this.nearPlane = nearPlane;
+
             if (portalIntensity > 0.0f) {
                 Matrix4f view = PortalWarp.worldToView(axes, sceneX, sceneY, sceneZ);
-                Matrix4f projection = PortalWarp.projection(worldFov, aspect, 0.05f, farPlane);
-                PortalWarp.apply(
-                        view,
-                        client.gameRenderer.gameRenderState().levelRenderState.playerRenderState.spinningEffectAngle,
-                        portalIntensity);
+                Matrix4f projection = PortalWarp.projection(worldFov, aspect, nearPlane, farPlane);
+                PortalWarp.apply(view, spinningAngle, portalIntensity);
                 LevelViewPose.premultiply(view, levelPose);
                 submitCameraPair(view, projection);
             } else {
+                WorldCameraAxes.Axes view = placed.axes();
                 CameraInfoParameterizedEXT worldCameraParams = CameraInfoParameterizedEXT.builder()
-                    .position(placed.sceneX(), placed.sceneY(), placed.sceneZ())
-                    .forward(forwardX, forwardY, forwardZ)
-                    .up(upX, upY, upZ)
-                    .right(rightX, rightY, rightZ)
+                    .position(orthographic ? SceneSpace.x(x) : placed.sceneX(),
+                            orthographic ? SceneSpace.y(y) : placed.sceneY(),
+                            orthographic ? SceneSpace.z(z) : placed.sceneZ())
+                    .forward(view.forwardX(), view.forwardY(), view.forwardZ())
+                    .up(view.upX(), view.upY(), view.upZ())
+                    .right(view.rightX(), view.rightY(), view.rightZ())
                     .fovYInDegrees(worldFov)
                     .aspect(aspect)
-                    .nearPlane(0.05f)
+                    .nearPlane(nearPlane)
                     .farPlane(farPlane)
                     .build();
 
@@ -1475,7 +1524,9 @@ public class RemixRenderer {
     
             // Submersion is read before material readiness so the driver sees
             // it on early frames.
-            boolean underwater = camera.getFluidInCamera() == FogType.WATER;
+            // The Remix camera of an orthographic view stands far behind the game's, out of its fluid.
+            boolean orthographic = orthographicView.active();
+            boolean underwater = !orthographic && camera.getFluidInCamera() == FogType.WATER;
             long materialHandle = 0;
             if (underwater && textureManager != null) {
                 RemixMaterial cameraMediumMaterial = textureManager.getWaterCameraMediumMaterial();
@@ -1489,7 +1540,7 @@ public class RemixRenderer {
             // fade. A driver left inactive by a failed reload drives nothing
             // until the next successful /rtx conf reload.
             if (confLayerDriver != null && confLayerDriver.isActive() && world != null) {
-                confLayerDriver.update(world, cameraPos, underwater,
+                confLayerDriver.update(world, cameraPos, underwater, orthographic,
                         viewDistanceStrength, lodFadeStrength, tickDelta, zoneRegistry);
             }
             if (materialHandle != lastCameraMediumHandle) {
@@ -1638,6 +1689,16 @@ public class RemixRenderer {
     /** The far plane of the last world camera given to Remix, which its depth is written against. */
     public float getFarPlane() {
         return farPlane;
+    }
+
+    /** The near plane of the last world camera given to Remix. */
+    public float getNearPlane() {
+        return nearPlane;
+    }
+
+    /** The view of the last world camera while the game's projection is orthographic. */
+    public OrthographicView getOrthographicView() {
+        return orthographicView;
     }
 
     /** Runs on the client executor so the clear lands during teardown, before the next world initializes. */
