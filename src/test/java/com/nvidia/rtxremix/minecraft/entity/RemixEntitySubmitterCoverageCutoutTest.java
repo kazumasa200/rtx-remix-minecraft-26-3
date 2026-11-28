@@ -11,12 +11,16 @@ import net.minecraft.world.level.material.MapColor;
 import com.nvidia.rtxremix.InstanceCategoryBit;
 import org.junit.jupiter.api.Test;
 
+import static com.nvidia.rtxremix.minecraft.entity.RenderLayerUtils.SurfaceMode.CUTOUT;
+import static com.nvidia.rtxremix.minecraft.entity.RenderLayerUtils.SurfaceMode.DECAL;
+import static com.nvidia.rtxremix.minecraft.entity.RenderLayerUtils.SurfaceMode.TRANSLUCENT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Pins the material and instance classification used for map coverage textures and
- * the particle atlas.
+ * the particle atlas, and the cutouts drawn as decals: map decorations, armour trims and
+ * layers that repeat an earlier one.
  */
 class RemixEntitySubmitterCoverageCutoutTest {
 
@@ -35,10 +39,32 @@ class RemixEntitySubmitterCoverageCutoutTest {
 
     @Test
     void mapDecorationsAreAlreadyOffsetDecals() {
-        assertEquals(InstanceCategoryBit.DECAL_NO_OFFSET,
-                RemixEntitySubmitter.additionalCategoryFlagsForTexture(
-                        Identifier.fromNamespaceAndPath("minecraft", "textures/atlas/map_decorations.png")));
+        assertEquals(DECAL, RemixEntitySubmitter.decalSurfaceMode(
+                Identifier.fromNamespaceAndPath("minecraft", "textures/atlas/map_decorations.png"), CUTOUT, false));
+        assertEquals(CUTOUT, RemixEntitySubmitter.decalSurfaceMode(MAP_TEXTURE, CUTOUT, false));
         assertEquals(0, RemixEntitySubmitter.additionalCategoryFlagsForTexture(MAP_TEXTURE));
+    }
+
+    @Test
+    void armourTrimsAreDecals() {
+        assertEquals(DECAL, RemixEntitySubmitter.decalSurfaceMode(
+                Identifier.fromNamespaceAndPath("minecraft", "paletted/atlas_0"), CUTOUT, false));
+        assertEquals(DECAL, RemixEntitySubmitter.decalSurfaceMode(
+                Identifier.fromNamespaceAndPath("minecraft", "paletted/overflow_0"), CUTOUT, false));
+        assertEquals(CUTOUT, RemixEntitySubmitter.decalSurfaceMode(
+                Identifier.fromNamespaceAndPath("example", "paletted/atlas_0"), CUTOUT, false));
+        assertEquals(1, RemixEntitySubmitter.cutoutAlphaReferenceValue(
+                Identifier.fromNamespaceAndPath("minecraft", "paletted/atlas_0")));
+    }
+
+    @Test
+    void onlyCutoutLayersOverAnotherBecomeDecals() {
+        Identifier overlay = Identifier.fromNamespaceAndPath(
+                "minecraft", "textures/entity/equipment/humanoid/leather_overlay.png");
+        assertEquals(DECAL, RemixEntitySubmitter.decalSurfaceMode(overlay, CUTOUT, true));
+        assertEquals(CUTOUT, RemixEntitySubmitter.decalSurfaceMode(overlay, CUTOUT, false));
+        assertEquals(TRANSLUCENT, RemixEntitySubmitter.decalSurfaceMode(overlay, TRANSLUCENT, true));
+        assertTrue(RemixEntitySubmitter.shouldUseDiffusionProfile(DECAL));
     }
 
     @Test

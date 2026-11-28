@@ -43,6 +43,18 @@ class OverlayCompositeTest {
     }
 
     @Test
+    void anOverlayLiesOnItsBaseOnlyWhereTheBaseShows() {
+        // Leather's buckle lies on the dyed cloth; a horse armour's strap fills a hole in it.
+        byte[] cloth = {0, 0, 0, (byte) 255, 0, 0, 0, 0};
+        byte[] buckle = {0, 0, 0, (byte) 255, 0, 0, 0, 25};
+        byte[] strap = {0, 0, 0, 0, 0, 0, 0, (byte) 255};
+        assertTrue(OverlayComposite.liesOn(cloth, buckle));
+        assertFalse(OverlayComposite.liesOn(cloth, strap));
+        assertFalse(OverlayComposite.liesOn(cloth, new byte[4]));
+        assertNotEquals(OverlayComposite.pairKey(BODY, BADGE), OverlayComposite.pairKey(BADGE, BODY));
+    }
+
+    @Test
     void quantizingKeepsWhiteWhiteAndBlackBlack() {
         assertEquals(0xFFFFFF, OverlayComposite.quantizeTint(-1));
         assertEquals(0x000000, OverlayComposite.quantizeTint(0xFF000000));

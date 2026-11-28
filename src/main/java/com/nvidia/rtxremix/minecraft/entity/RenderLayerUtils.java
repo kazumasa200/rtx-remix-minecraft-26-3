@@ -33,7 +33,7 @@ import net.minecraft.resources.Identifier;
  */
 final class RenderLayerUtils {
 
-    /** Material behavior encoded by Minecraft's actual render phases, and clear glass. */
+    /** Material behavior encoded by Minecraft's actual render phases, clear glass, and decals. */
     enum SurfaceMode {
         OPAQUE,
         CUTOUT,
@@ -45,7 +45,14 @@ final class RenderLayerUtils {
          * draws clear glass as a cutout; {@code RemixEntitySubmitter.atlasSurfaceMode}
          * assigns it to geometry from a clear-glass block item.
          */
-        GLASS
+        GLASS,
+        /**
+         * A cutout lying on another surface of its owner: alpha-tested, blended and
+         * submitted as a no-offset decal, which the runtime folds into the surface
+         * beneath. No render phase encodes it; {@code RemixEntitySubmitter.decalSurfaceMode}
+         * assigns it.
+         */
+        DECAL
     }
 
     /** How a layer's captured vertex stream turns into Remix triangles. */

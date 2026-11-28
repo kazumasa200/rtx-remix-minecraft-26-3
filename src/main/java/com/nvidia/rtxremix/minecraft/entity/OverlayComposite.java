@@ -158,6 +158,25 @@ final class OverlayComposite {
     }
 
     /**
+     * Whether every texel {@code overlay} shows by vanilla's cut lies on a texel {@code base}
+     * shows, both RGBA of one size.
+     */
+    static boolean liesOn(byte[] base, byte[] overlay) {
+        if (base.length != overlay.length) return false;
+        for (int i = 3; i < overlay.length; i += 4) {
+            if ((overlay[i] & 0xFF) >= VANILLA_ALPHA_CUTOUT && (base[i] & 0xFF) < VANILLA_ALPHA_CUTOUT) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** A key for the ordered pair of textures. */
+    static long pairKey(Identifier base, Identifier overlay) {
+        return mix(mix(base.hashCode()) ^ overlay.hashCode());
+    }
+
+    /**
      * The tint rounded to four bits a channel, full scale kept full, so a sheep whose wool
      * cycles through the dyes makes a bounded set of composites rather than a new texture on
      * every frame.

@@ -6,6 +6,7 @@ package com.nvidia.rtxremix.minecraft.entity;
 
 import com.nvidia.rtxremix.minecraft.asset.SceneSpace;
 import com.nvidia.rtxremix.minecraft.util.DirectBufferPool;
+import com.nvidia.rtxremix.minecraft.util.LongObjectMap;
 import com.nvidia.rtxremix.minecraft.texture.AtlasSprites;
 import com.nvidia.rtxremix.minecraft.texture.ParticleAtlasManager;
 import com.nvidia.rtxremix.minecraft.texture.LabPBRConverter;
@@ -46,6 +47,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.nio.ByteBuffer;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -139,6 +141,7 @@ public class RemixEntitySubmitter {
     private static final Identifier MAP_DECORATIONS_ATLAS_TEXTURE =
             Identifier.fromNamespaceAndPath("minecraft", "textures/atlas/map_decorations.png");
     private static final String DYNAMIC_MAP_TEXTURE_PREFIX = "dynamic/map/";
+    private static final String PALETTED_TEXTURE_PREFIX = "paletted/";
     private static final EntityMaterialKey BEDS_ATLAS_MATERIAL_KEY =
             new EntityMaterialKey(BEDS_ATLAS_TEXTURE, RenderLayerUtils.SurfaceMode.OPAQUE);
     static final InstanceInfoBlendEXT VERTEX_COLOR_MODULATE =
@@ -827,6 +830,7 @@ public class RemixEntitySubmitter {
 
         collectCanvasBases(result);
         long paintedLayers = collectOverlayComposite(result);
+        long decalLayers = collectDecalLayers(result, paintedLayers);
         // The layer carries the ordinal it was assigned when the entity first
         // requested it. Counting position in this list instead would shift every
         // later layer's shell offset, and therefore its mesh key, on any frame
@@ -837,7 +841,8 @@ public class RemixEntitySubmitter {
                 if (i < Long.SIZE && (paintedLayers & (1L << i)) != 0) continue;
                 RemixVertexConsumerProvider.CapturedLayer layer = layers.get(i);
                 submitLayer(result, layer, worldTransform, baseCategoryFlags, policy, layer.layerIndex(),
-                        layer == compositeBody ? compositeTexture : null);
+                        layer == compositeBody ? compositeTexture : null,
+                        i < Long.SIZE && (decalLayers & (1L << i)) != 0);
             }
         } catch (RuntimeException | Error failure) {
             // Parts submitted before the failure already sit at this frame's transform
@@ -890,20 +895,90 @@ public class RemixEntitySubmitter {
         return painted;
     }
 
+    /**
+     * Finds the cutout layers that repeat an earlier layer but were not painted into it,
+     * and whose texels all lie on that layer's ({@link #overlayLiesOnBase}): dyed leather's
+     * undyed overlay repeats the dyed layer, and the composite takes only the body's
+     * overlays, since a dyed piece's colour lives in its instance, part by part. Drawn as
+     * shells they showed black as the body's overlays did; they draw as decals instead
+     * ({@link #decalSurfaceMode}).
+     *
+     * @return the positions in the capture's layer list of those layers
+     */
+    private long collectDecalLayers(RemixEntityPass.EntityCaptureResult result, long painted) {
+        List<RemixVertexConsumerProvider.CapturedLayer> layers = result.layers();
+        int limit = Math.min(layers.size(), Long.SIZE);
+        long decals = 0L;
+        for (int i = 1; i < limit; i++) {
+            if ((painted & (1L << i)) != 0) continue;
+            RemixVertexConsumerProvider.CapturedLayer layer = layers.get(i);
+            Identifier texture = layer.textureId();
+            if (texture == null || BlockTextureManager.BLOCK_ATLAS_ID.equals(texture)
+                    || RenderLayerUtils.surfaceMode(layer.renderLayer()) != RenderLayerUtils.SurfaceMode.CUTOUT) {
+                continue;
+            }
+            for (int j = 0; j < i; j++) {
+                RemixVertexConsumerProvider.CapturedLayer base = layers.get(j);
+                if (base.textureId() != null && !texture.equals(base.textureId())
+                        && OverlayComposite.repeatsBase(base.consumer(), layer.consumer(), result.boneData())) {
+                    if (overlayLiesOnBase(base.textureId(), texture)) decals |= 1L << i;
+                    break;
+                }
+            }
+        }
+        return decals;
+    }
+
+    /**
+     * Whether every texel {@code overlay}'s resource shows lies on one {@code base}'s shows,
+     * read once per pair until the next resource reload; false when either is not a
+     * resource. A decal needs a surface under it wherever it draws: horse leather armour's
+     * straps fill the holes of its dyed layer instead, and as a decal they drew black.
+     */
+    private boolean overlayLiesOnBase(Identifier base, Identifier overlay) {
+        long key = OverlayComposite.pairKey(base, overlay);
+        Boolean known = overlayCoverage.get(key);
+        if (known == null) {
+            known = readOverlayLiesOnBase(base, overlay);
+            overlayCoverage.put(key, known);
+        }
+        return known;
+    }
+
+    private static boolean readOverlayLiesOnBase(Identifier base, Identifier overlay) {
+        Minecraft client = Minecraft.getInstance();
+        if (client == null) return false;
+        ResourceManager rm = client.getResourceManager();
+        Optional<Resource> baseResource = rm.getResource(base);
+        Optional<Resource> overlayResource = rm.getResource(overlay);
+        if (baseResource.isEmpty() || overlayResource.isEmpty()) return false;
+        try (NativeImage baseImage = NativeImage.read(baseResource.get().open());
+             NativeImage overlayImage = NativeImage.read(overlayResource.get().open())) {
+            int w = baseImage.getWidth();
+            int h = baseImage.getHeight();
+            return overlayImage.getWidth() == w && overlayImage.getHeight() == h
+                    && OverlayComposite.liesOn(abgrToRGBA(baseImage, w, h), abgrToRGBA(overlayImage, w, h));
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
     private void submitLayer(RemixEntityPass.EntityCaptureResult result,
                              RemixVertexConsumerProvider.CapturedLayer layer,
                              Transform worldTransform,
                              int baseCategoryFlags,
                              PartCategoryPolicy policy,
                              int layerIndex,
-                             Identifier textureOverride) {
+                             Identifier textureOverride,
+                             boolean overEarlierLayer) {
         Identifier texId = layer.textureId();
         if (texId == null) return;
         RenderType renderLayer = layer.renderLayer();
         RenderLayerUtils.SurfaceMode layerMode = RenderLayerUtils.surfaceMode(renderLayer);
         boolean vanillaPlayerSkinLayer = result.owner() instanceof Player
                 && renderLayer == RenderTypes.entityTranslucent(texId);
-        RenderLayerUtils.SurfaceMode surfaceMode = playerSkinSurfaceMode(layerMode, vanillaPlayerSkinLayer);
+        RenderLayerUtils.SurfaceMode surfaceMode = decalSurfaceMode(texId,
+                playerSkinSurfaceMode(layerMode, vanillaPlayerSkinLayer), overEarlierLayer);
         if (vanillaPlayerSkinLayer && RemixFirstPersonPass.isViewModelCapture(result)) {
             texId = FirstPersonSleeves.flattenedTexture(texId);
         }
@@ -934,7 +1009,8 @@ public class RemixEntitySubmitter {
         // they are held back until the run ends; see submitCanvasPatterns.
         int canvasFirstPart = 0;
         int canvasPatternCount = 0;
-        int textureCategoryFlags = additionalCategoryFlagsForTexture(texId);
+        int textureCategoryFlags = additionalCategoryFlagsForTexture(texId)
+                | (surfaceMode == RenderLayerUtils.SurfaceMode.DECAL ? InstanceCategoryBit.DECAL_NO_OFFSET : 0);
         int patternCategoryFlags = baseCategoryFlags | textureCategoryFlags
                 | policy.categoryFlags(PatternCanvasRole.PATTERN);
         for (int part = 0, partCount = consumer.getPartCount(); part < partCount; part++) {
@@ -1195,6 +1271,8 @@ public class RemixEntitySubmitter {
     /** Per-entity scratch for {@link #collectOverlayComposite}; vanilla stacks at most a few overlays. */
     private final Identifier[] overlayTextures = new Identifier[8];
     private final int[] overlayTints = new int[8];
+    /** {@link #overlayLiesOnBase} by {@link OverlayComposite#pairKey}; cleared with the materials. */
+    private final LongObjectMap<Boolean> overlayCoverage = new LongObjectMap<>();
     private RemixVertexConsumerProvider.CapturedLayer compositeBody;
     private Identifier compositeTexture;
 
@@ -1214,22 +1292,37 @@ public class RemixEntitySubmitter {
     }
 
     /**
-     * Decorations are already positioned just above the map by Minecraft, so they are
-     * no-offset decals rather than independent surfaces that can shadow the map below.
-     *
-     * <p>Geometry on the particle atlas is a held item's flame and smoke, the same quads
+     * Geometry on the particle atlas is a held item's flame and smoke, the same quads
      * the particle pipeline streams for a placed torch. Told they are particles, the
      * runtime resolves them the way it resolves those: soft, unordered and in the
      * transparency layer, rather than as opaque hits taken with the odds of their alpha.
      */
     static int additionalCategoryFlagsForTexture(Identifier textureId) {
-        if (MAP_DECORATIONS_ATLAS_TEXTURE.equals(textureId)) {
-            return InstanceCategoryBit.DECAL_NO_OFFSET;
-        }
-        if (PARTICLE_ATLAS_ID.equals(textureId)) {
-            return InstanceCategoryBit.PARTICLE;
-        }
-        return 0;
+        return PARTICLE_ATLAS_ID.equals(textureId) ? InstanceCategoryBit.PARTICLE : 0;
+    }
+
+    /**
+     * {@link RenderLayerUtils.SurfaceMode#DECAL} for a cutout that lies on another surface
+     * of its owner, the surface mode it has otherwise. Map decorations are already
+     * positioned just above the map by Minecraft, so they are no-offset decals rather than
+     * independent surfaces that can shadow the map below. An armour trim is the armour
+     * piece's geometry again, textured from a paletted atlas with other coordinates, so it
+     * cannot be painted into the piece's texture ({@link OverlayComposite}); drawn as a
+     * shell, a ray through its empty texels went on into the piece and the armour showed
+     * black (#39). The same holds for a layer that repeats an earlier one
+     * ({@link #collectDecalLayers}). As decals the runtime folds them into the surface
+     * beneath.
+     */
+    static RenderLayerUtils.SurfaceMode decalSurfaceMode(Identifier textureId,
+                                                         RenderLayerUtils.SurfaceMode surfaceMode,
+                                                         boolean overEarlierLayer) {
+        boolean decal = overEarlierLayer
+                || MAP_DECORATIONS_ATLAS_TEXTURE.equals(textureId)
+                || Identifier.DEFAULT_NAMESPACE.equals(textureId.getNamespace())
+                        && textureId.getPath().startsWith(PALETTED_TEXTURE_PREFIX);
+        return decal && surfaceMode == RenderLayerUtils.SurfaceMode.CUTOUT
+                ? RenderLayerUtils.SurfaceMode.DECAL
+                : surfaceMode;
     }
 
     /**
@@ -2770,12 +2863,11 @@ public class RemixEntitySubmitter {
                     .blendType(MaterialInfoOpaqueEXT.BLEND_TYPE_ALPHA);
             case EMISSIVE -> opaque.blendEnabled(true)
                     .blendType(MaterialInfoOpaqueEXT.BLEND_TYPE_ALPHA_EMISSIVE);
-        }
-        if (MAP_DECORATIONS_ATLAS_TEXTURE.equals(key.textureId())
-                && key.surfaceMode() == RenderLayerUtils.SurfaceMode.CUTOUT) {
             // Remix recognizes decal categories only for blend-enabled materials. The
-            // half-coverage alpha test above still rejects the empty atlas texels.
-            opaque.blendEnabled(true).blendType(MaterialInfoOpaqueEXT.BLEND_TYPE_ALPHA);
+            // alpha test still rejects the empty texels.
+            case DECAL -> opaque.alphaTestType(4)
+                    .alphaReferenceValue(cutoutAlphaReferenceValue(key.textureId()))
+                    .blendEnabled(true).blendType(MaterialInfoOpaqueEXT.BLEND_TYPE_ALPHA);
         }
         if (needsVertexColorBlend(key.textureId())) {
             // Banner bases and pattern decals share one atlas material.
@@ -2831,7 +2923,8 @@ public class RemixEntitySubmitter {
         // testing but use the solid diffusion profile for both opaque and
         // cutout entity materials.
         return surfaceMode == RenderLayerUtils.SurfaceMode.OPAQUE
-                || surfaceMode == RenderLayerUtils.SurfaceMode.CUTOUT;
+                || surfaceMode == RenderLayerUtils.SurfaceMode.CUTOUT
+                || surfaceMode == RenderLayerUtils.SurfaceMode.DECAL;
     }
 
     private static MaterialInfoOpaqueSubsurfaceEXT buildSubsurface(EntityTextureSet textures,
@@ -2982,6 +3075,7 @@ public class RemixEntitySubmitter {
         dynamicTextureVersions.clear();
         failedTextures.clear();
         resourceMissing.clear();
+        overlayCoverage.clear();
         missingMaterialSince.clear();
         warnedMissingMaterials.clear();
         labPBRVariants = null;

@@ -26,6 +26,9 @@ also part of every mod file name.
   compile on a world's first load, shows the last finished picture, lens effects
   and rain included, instead of the previous one turned upside down under the
   hotbar and chat.
+- Trimmed armour and the dyed leather helmet, tunic, pants and boots no longer
+  render black with RTX on. The trim and leather's undyed details now lie on the
+  armour as decals (#39)
 
 ## 0.4.0-pre.11 - 2026-11-15
 
