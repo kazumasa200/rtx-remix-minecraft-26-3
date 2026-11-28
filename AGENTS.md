@@ -622,6 +622,12 @@ far as rays cast toward it through the loaded world meet no block and the depth
 around it on screen shows sky: the depth alone let it through glass, which reads
 as sky, and lit ceilings. The sun's light for its flare is eased over a tenth of
 a second in a pass of one texel.
+The lens and the weather take the camera Remix is handed: the game's camera moved
+by the pose `renderLevel` multiplies in after the hurt tilt and the view bob,
+which other mods' rolls land in too (`LevelViewPose`). The weather draws through
+one matrix and takes the portal and nausea warp as vanilla does (`PortalWarp`);
+the lens builds its rays from a frustum, so it leaves its flares out while the
+warp is on.
 It works on the runtime's tone-mapped image and the interop depth, which is
 not antialiased, so haze, clouds and shadows treat a sky pixel beside the land
 as land. The depth is jittered from frame to frame as well, so a silhouette

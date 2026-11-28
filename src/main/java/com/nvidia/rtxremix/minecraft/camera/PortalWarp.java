@@ -44,9 +44,15 @@ public final class PortalWarp {
      * {@code remixapi_CameraInfo.projection} is read.
      */
     public static Matrix4f projection(float fovYDegrees, float aspect, float nearPlane, float farPlane) {
+        return projection(new Matrix4f(), fovYDegrees, aspect, nearPlane, farPlane);
+    }
+
+    /** {@link #projection(float, float, float, float)} written into {@code projection}. */
+    public static Matrix4f projection(Matrix4f projection, float fovYDegrees, float aspect,
+                                      float nearPlane, float farPlane) {
         float halfFov = (float) Math.toRadians(fovYDegrees) * 0.5f;
         float tanHalf = (float) Math.tan(halfFov);
-        Matrix4f projection = new Matrix4f();
+        projection.identity();
         // JOML names an element by column then row. The runtime's a23 (row 2,
         // column 3) is therefore m32 here, and its a32 is m23.
         projection.m00(1.0f / (aspect * tanHalf));
@@ -68,13 +74,19 @@ public final class PortalWarp {
      * view into its transpose.
      */
     public static Matrix4f worldToView(WorldCameraAxes.Axes axes, float sceneX, float sceneY, float sceneZ) {
-        Vector3f right = unit(axes.rightX(), axes.rightY(), axes.rightZ());
-        Vector3f up = unit(axes.upX(), axes.upY(), axes.upZ());
-        Vector3f forward = unit(axes.forwardX(), axes.forwardY(), axes.forwardZ());
-        return new Matrix4f(
-                right.x, right.y, right.z, 0.0f,
-                up.x, up.y, up.z, 0.0f,
-                forward.x, forward.y, forward.z, 0.0f,
+        return worldToView(new Matrix4f(), axes, sceneX, sceneY, sceneZ);
+    }
+
+    /** {@link #worldToView(WorldCameraAxes.Axes, float, float, float)} written into {@code view}. */
+    public static Matrix4f worldToView(Matrix4f view, WorldCameraAxes.Axes axes,
+                                       float sceneX, float sceneY, float sceneZ) {
+        float right = length(axes.rightX(), axes.rightY(), axes.rightZ());
+        float up = length(axes.upX(), axes.upY(), axes.upZ());
+        float forward = length(axes.forwardX(), axes.forwardY(), axes.forwardZ());
+        return view.set(
+                axes.rightX() * right, axes.rightY() * right, axes.rightZ() * right, 0.0f,
+                axes.upX() * up, axes.upY() * up, axes.upZ() * up, 0.0f,
+                axes.forwardX() * forward, axes.forwardY() * forward, axes.forwardZ() * forward, 0.0f,
                 sceneX, sceneY, sceneZ, 1.0f).invert();
     }
 
@@ -88,18 +100,33 @@ public final class PortalWarp {
         if (!(intensity > 0.0f)) {
             return;
         }
+        openGlWarp(WARP, spinningAngleDegrees, intensity);
+        // The Z flip on both sides, written into the receiver in turn: mul() writes into
+        // its receiver, so a chain on one shared flip would multiply it by itself.
+        VIEW_WARP.scaling(1.0f, 1.0f, -1.0f).mul(WARP).scale(1.0f, 1.0f, -1.0f);
+        worldToView.mulLocal(VIEW_WARP);
+    }
+
+    /**
+     * Vanilla's own warp in OpenGL view space, the matrix {@code renderLevel} multiplies
+     * into the projection after the level's pose, written into {@code warp}: identity when
+     * {@code intensity} is at or below zero.
+     */
+    public static Matrix4f openGlWarp(Matrix4f warp, float spinningAngleDegrees, float intensity) {
+        warp.identity();
+        if (!(intensity > 0.0f)) {
+            return warp;
+        }
         float skew = skew(intensity);
         float angleRad = spinningAngleDegrees * DEGREES_TO_RADIANS;
-        Matrix4f warp = new Matrix4f()
-                .rotate(angleRad, VANILLA_AXIS)
+        return warp.rotate(angleRad, VANILLA_AXIS)
                 .scale(1.0f / skew, 1.0f, 1.0f)
                 .rotate(-angleRad, VANILLA_AXIS);
-        // Copy the flip. mul() writes into its receiver, so chaining on the
-        // original would multiply the half-built warp by itself.
-        Matrix4f flipZ = new Matrix4f().scale(1.0f, 1.0f, -1.0f);
-        Matrix4f viewWarp = new Matrix4f(flipZ).mul(warp).mul(flipZ);
-        worldToView.mulLocal(viewWarp);
     }
+
+    /** Render thread only: scratch for {@link #apply}. */
+    private static final Matrix4f WARP = new Matrix4f();
+    private static final Matrix4f VIEW_WARP = new Matrix4f();
 
     /** {@code (5 / (intensity² + 5) - intensity * 0.04)²}, vanilla's horizontal squeeze. */
     static float skew(float intensity) {
@@ -107,11 +134,9 @@ public final class PortalWarp {
         return squeezed * squeezed;
     }
 
-    private static Vector3f unit(float x, float y, float z) {
+    /** The factor that makes {@code (x, y, z)} unit length, 0 for the zero vector. */
+    private static float length(float x, float y, float z) {
         float length = (float) Math.sqrt(x * x + y * y + z * z);
-        if (length == 0.0f) {
-            return new Vector3f();
-        }
-        return new Vector3f(x / length, y / length, z / length);
+        return length == 0.0f ? 0.0f : 1.0f / length;
     }
 }

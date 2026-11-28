@@ -92,12 +92,13 @@ public abstract class GameRendererMixin {
     /**
      * After {@code bobHurt} and {@code bobView}, at the multiply that folds that pose
      * into the projection. The hand's own bob uses a different stack and does not hit
-     * this call. {@code require = 1} fails the load if a second {@code mul} appears,
-     * instead of capturing whichever call runs last.
+     * this call. {@code require = 1} with {@code allow = 1} fails the load if the
+     * {@code mul} goes or a second one appears, instead of capturing whichever call runs last.
      */
     @Inject(
             method = "renderLevel",
             require = 1,
+            allow = 1,
             at = @At(
                     value = "INVOKE",
                     target = "Lorg/joml/Matrix4f;mul(Lorg/joml/Matrix4fc;)Lorg/joml/Matrix4f;"

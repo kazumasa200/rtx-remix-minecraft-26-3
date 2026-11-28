@@ -28,6 +28,14 @@ public final class LevelViewPose {
     /** Wide enough for a rotation's float error, tight enough to refuse a mirror. */
     private static final float RIGID_DET_EPSILON = 1.0e-3f;
     private static final Matrix4f CAPTURED = new Matrix4f();
+    /** Render thread only, as the capture is: scratch the steady path reuses each frame. */
+    private static final Matrix4f PEEKED = new Matrix4f();
+    private static final Matrix4f CONSUMED = new Matrix4f();
+    private static final Matrix4f PLACE_VIEW = new Matrix4f();
+    private static final Matrix4f REMIX_POSE = new Matrix4f();
+    private static final Vector3f COLUMN_X = new Vector3f();
+    private static final Vector3f COLUMN_Y = new Vector3f();
+    private static final Vector3f COLUMN_Z = new Vector3f();
     private static boolean present;
     private static boolean loggedRejectedPose;
 
@@ -53,19 +61,20 @@ public final class LevelViewPose {
         if (!present) {
             return null;
         }
-        return new Matrix4f(CAPTURED);
+        return PEEKED.set(CAPTURED);
     }
 
     /**
      * The pose captured for this frame, or null when {@code renderLevel} did not
-     * build one. Clears the capture so the next frame cannot reuse it.
+     * build one. Clears the capture so the next frame cannot reuse it. The matrix is
+     * shared and rewritten by the next call, as {@link #peek}'s is.
      */
     public static Matrix4f consume() {
         if (!present) {
             return null;
         }
         present = false;
-        return new Matrix4f(CAPTURED);
+        return CONSUMED.set(CAPTURED);
     }
 
     /**
@@ -79,9 +88,9 @@ public final class LevelViewPose {
         if (openGlPose == null || isIdentity(openGlPose) || !isRigid(openGlPose)) {
             return new PlacedCamera(axes, sceneX, sceneY, sceneZ);
         }
-        Matrix4f view = PortalWarp.worldToView(axes, sceneX, sceneY, sceneZ);
+        Matrix4f view = PortalWarp.worldToView(PLACE_VIEW, axes, sceneX, sceneY, sceneZ);
         premultiply(view, openGlPose);
-        Matrix4f viewToWorld = new Matrix4f(view).invert();
+        Matrix4f viewToWorld = view.invert();
         WorldCameraAxes.Axes placed = new WorldCameraAxes.Axes(
                 viewToWorld.m20(), viewToWorld.m21(), viewToWorld.m22(),
                 viewToWorld.m00(), viewToWorld.m01(), viewToWorld.m02(),
@@ -98,9 +107,17 @@ public final class LevelViewPose {
         if (openGlPose == null || !isApplicable(openGlPose)) {
             return;
         }
-        Matrix4f flipZ = new Matrix4f().scale(1.0f, 1.0f, -1.0f);
-        Matrix4f remixPose = new Matrix4f(flipZ).mul(openGlPose).mul(flipZ);
-        worldToView.mulLocal(remixPose);
+        worldToView.mulLocal(REMIX_POSE.scaling(1.0f, 1.0f, -1.0f).mul(openGlPose).scale(1.0f, 1.0f, -1.0f));
+    }
+
+    /**
+     * Premultiplies the pose onto an OpenGL view, as {@code renderLevel} applies it to
+     * everything the level draws: for a pass that draws through its own matrices.
+     */
+    public static void premultiplyOpenGl(Matrix4f openGlView, Matrix4fc openGlPose) {
+        if (openGlPose != null && isApplicable(openGlPose)) {
+            openGlView.mulLocal(openGlPose);
+        }
     }
 
     /**
@@ -133,9 +150,9 @@ public final class LevelViewPose {
 
     /** The three linear columns, translation in column 3 ignored. */
     private static boolean orthonormal(Matrix4fc pose) {
-        Vector3f x = pose.getColumn(0, new Vector3f());
-        Vector3f y = pose.getColumn(1, new Vector3f());
-        Vector3f z = pose.getColumn(2, new Vector3f());
+        Vector3f x = pose.getColumn(0, COLUMN_X);
+        Vector3f y = pose.getColumn(1, COLUMN_Y);
+        Vector3f z = pose.getColumn(2, COLUMN_Z);
         return unit(x) && unit(y) && unit(z)
                 && perpendicular(x, y) && perpendicular(y, z) && perpendicular(z, x);
     }

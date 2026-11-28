@@ -1344,14 +1344,18 @@ public class RemixRenderer {
                 client.gameRenderer.gameRenderState().optionsRenderState.screenEffectScale);
     }
 
+    /** The warped camera's matrices, rebuilt in place each frame the warp is on. */
+    private final Matrix4f cameraView = new Matrix4f();
+    private final Matrix4f cameraProjection = new Matrix4f();
+    private final float[] viewFloats = new float[16];
+    private final float[] projectionFloats = new float[16];
+
     /**
      * One view and one projection for the world and the hand. Differing projections
      * would make Remix rebuild its view-model correction, which stays identity when
      * both cameras match.
      */
     private void submitCameraPair(Matrix4f view, Matrix4f projection) {
-        float[] viewFloats = new float[16];
-        float[] projectionFloats = new float[16];
         view.get(viewFloats);
         projection.get(projectionFloats);
         remixApi.setupCamera(CameraInfo.builder()
@@ -1393,8 +1397,8 @@ public class RemixRenderer {
             float farPlane = Math.max(1000.0f, lodRadius * 1.25f);
 
             // An orthographic view is drawn from far behind the game's camera (OrthographicView),
-            // without the level's pose or the portal warp. The lens and the weather below keep
-            // the game's camera: neither draws in that view.
+            // without the level's pose or the portal warp. The lens and the weather keep the
+            // game's camera there: neither draws in that view.
             orthographicView.update(camera);
             boolean orthographic = orthographicView.active();
             float sceneX = SceneSpace.x(pos.x);
@@ -1405,9 +1409,16 @@ public class RemixRenderer {
             float portalIntensity = orthographic ? 0.0f : portalWarpIntensity(client);
             float spinningAngle = client.gameRenderer.gameRenderState().levelRenderState.playerRenderState.spinningEffectAngle;
 
+            // The lens and the weather take the camera Remix is handed, so what they place by it
+            // stays on the image through view bobbing, the hurt tilt and other mods' rolls. The
+            // weather draws through one matrix and takes the portal warp as vanilla does; the
+            // lens builds its rays from a frustum and cannot, so it leaves its flares out under it.
             if (weatherRenderer != null) {
                 weatherRenderer.updateCamera(
                         camera,
+                        orthographic ? null : levelPose,
+                        spinningAngle,
+                        portalIntensity,
                         worldFov,
                         aspect);
             }
@@ -1418,7 +1429,11 @@ public class RemixRenderer {
             if (textureManager != null) {
                 lensEffects.setWaterIor(textureManager.getWaterIor());
             }
-            lensEffects.updateCamera(camera, client.level, worldFov, aspect, farPlane, sunDirection);
+            lensEffects.updateCamera(camera, client.level, placed.axes(),
+                    pos.x + (placed.sceneX() - sceneX),
+                    pos.y + (placed.sceneY() - sceneY),
+                    pos.z + (placed.sceneZ() - sceneZ),
+                    portalIntensity > 0.0f, worldFov, aspect, farPlane, sunDirection);
 
             float nearPlane = 0.05f;
             double x = pos.x;
@@ -1440,11 +1455,11 @@ public class RemixRenderer {
             this.nearPlane = nearPlane;
 
             if (portalIntensity > 0.0f) {
-                Matrix4f view = PortalWarp.worldToView(axes, sceneX, sceneY, sceneZ);
-                Matrix4f projection = PortalWarp.projection(worldFov, aspect, nearPlane, farPlane);
-                PortalWarp.apply(view, spinningAngle, portalIntensity);
-                LevelViewPose.premultiply(view, levelPose);
-                submitCameraPair(view, projection);
+                PortalWarp.worldToView(cameraView, axes, sceneX, sceneY, sceneZ);
+                PortalWarp.projection(cameraProjection, worldFov, aspect, nearPlane, farPlane);
+                PortalWarp.apply(cameraView, spinningAngle, portalIntensity);
+                LevelViewPose.premultiply(cameraView, levelPose);
+                submitCameraPair(cameraView, cameraProjection);
             } else {
                 WorldCameraAxes.Axes view = placed.axes();
                 CameraInfoParameterizedEXT worldCameraParams = CameraInfoParameterizedEXT.builder()

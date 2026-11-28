@@ -19,6 +19,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Matrix4f;
 import org.joml.Vector3fc;
 import org.joml.Vector4f;
+import com.nvidia.rtxremix.minecraft.camera.WorldCameraAxes;
 import com.nvidia.rtxremix.minecraft.sky.CloudField;
 import com.nvidia.rtxremix.minecraft.sky.LightningFlash;
 import com.nvidia.rtxremix.minecraft.sky.SkyLook;
@@ -2394,6 +2395,8 @@ public final class LensEffects {
     private float aspect = 16.0f / 9.0f;
     private float rain;
     private boolean submerged;
+    /** Whether the portal or nausea warp bends this frame's view; see {@link #updateCamera}. */
+    private boolean warped;
     private float farPlane = 1000.0f;
     private int screenWidth = 1;
     private int screenHeight = 1;
@@ -2534,28 +2537,35 @@ public final class LensEffects {
 
     /**
      * Takes this frame's camera, its projection and the distance the lens focuses at, which
-     * follows what the view rests on.
+     * follows what the view rests on. The view is the one Remix renders: the game's camera
+     * moved by the level's pose (view bobbing, the hurt tilt, other mods' rolls), given as
+     * its axes and its world position, so what the lens places by it stays on the image.
      *
+     * @param warped whether the portal or nausea warp bends the view, which a frustum's rays
+     *               cannot follow: the flares are left out while it does
      * @param sunDirection unit vector toward the sun; one pointing down has no flare
      */
-    public void updateCamera(Camera camera, Level level, float fovYDegrees, float aspect, float farPlane,
-                             float[] sunDirection) {
+    public void updateCamera(Camera camera, Level level, WorldCameraAxes.Axes axes,
+                             double x, double y, double z, boolean warped,
+                             float fovYDegrees, float aspect, float farPlane, float[] sunDirection) {
         this.aspect = aspect;
         submerged = camera.getFluidInCamera() == FogType.WATER;
         this.farPlane = farPlane;
+        this.warped = warped;
         rain = level == null ? 0.0f : level.getRainLevel(1.0f);
         Vec3 position = camera.position();
-        cameraX = position.x;
-        cameraY = position.y;
-        cameraZ = position.z;
-        camera.getViewRotationMatrix(view);
+        cameraX = x;
+        cameraY = y;
+        cameraZ = z;
+        // The OpenGL view rotation the camera would give for these axes: rows right, up, back.
+        view.set(axes.rightX(), axes.upX(), -axes.forwardX(), 0.0f,
+                axes.rightY(), axes.upY(), -axes.forwardY(), 0.0f,
+                axes.rightZ(), axes.upZ(), -axes.forwardZ(), 0.0f,
+                0.0f, 0.0f, 0.0f, 1.0f);
         projection.setPerspective((float) Math.toRadians(fovYDegrees), aspect, NEAR_PLANE, farPlane);
-        Vector3fc forward = camera.forwardVector();
-        Vector3fc left = camera.leftVector();
-        Vector3fc up = camera.upVector();
-        cameraBasis[0] = forward.x(); cameraBasis[1] = forward.y(); cameraBasis[2] = forward.z();
-        cameraBasis[3] = -left.x();   cameraBasis[4] = -left.y();   cameraBasis[5] = -left.z();
-        cameraBasis[6] = up.x();      cameraBasis[7] = up.y();      cameraBasis[8] = up.z();
+        cameraBasis[0] = axes.forwardX(); cameraBasis[1] = axes.forwardY(); cameraBasis[2] = axes.forwardZ();
+        cameraBasis[3] = axes.rightX();   cameraBasis[4] = axes.rightY();   cameraBasis[5] = axes.rightZ();
+        cameraBasis[6] = axes.upX();      cameraBasis[7] = axes.upY();      cameraBasis[8] = axes.upZ();
         tanHalfFovY = (float) Math.tan(Math.toRadians(fovYDegrees) * 0.5);
         tanHalfFovX = tanHalfFovY * aspect;
         System.arraycopy(sunDirection, 0, this.sunDirection, 0, 3);
@@ -2710,7 +2720,7 @@ public final class LensEffects {
 
     private void draw(int sceneColorTexture, int depthTexture) {
         float depthOfField = LensLook.getDepthOfField();
-        float flare = LensLook.getFlare();
+        float flare = warped ? 0.0f : LensLook.getFlare();
         // Under water the sky shows through the waves, which the runtime refracts and a march
         // along the straight view cannot: the dome's clouds stay, and land fades into the water.
         float haze = submerged ? 0.0f : SkyLook.getAerialHaze();

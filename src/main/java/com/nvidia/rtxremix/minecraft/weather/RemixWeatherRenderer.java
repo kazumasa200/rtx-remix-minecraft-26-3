@@ -12,11 +12,14 @@ import com.mojang.renderpearl.api.vertex.VertexFormat;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import com.mojang.renderpearl.backend.opengl.GlTextureView;
+import com.nvidia.rtxremix.minecraft.camera.LevelViewPose;
+import com.nvidia.rtxremix.minecraft.camera.PortalWarp;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.lwjgl.opengl.GL45C;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
@@ -247,6 +250,7 @@ public final class RemixWeatherRenderer {
 
     private final Matrix4f projection = new Matrix4f();
     private final Matrix4f modelView = new Matrix4f();
+    private final Matrix4f warp = new Matrix4f();
     private float fovYDegrees;
     private float aspect;
     private boolean cameraSet;
@@ -304,8 +308,16 @@ public final class RemixWeatherRenderer {
         snowQuads = snowColumns;
     }
 
-    public void updateCamera(Camera camera, float fovYDegrees, float aspect) {
+    /**
+     * Takes the camera's view through the level's pose and the portal warp, the matrices
+     * {@code renderLevel} draws the level through after the rotation, so the rain stays on
+     * the image through view bobbing, the hurt tilt, other mods' rolls and nausea.
+     */
+    public void updateCamera(Camera camera, Matrix4fc levelPose, float spinningAngleDegrees,
+                             float warpIntensity, float fovYDegrees, float aspect) {
         camera.getViewRotationMatrix(modelView);
+        modelView.mulLocal(PortalWarp.openGlWarp(warp, spinningAngleDegrees, warpIntensity));
+        LevelViewPose.premultiplyOpenGl(modelView, levelPose);
         this.fovYDegrees = fovYDegrees;
         this.aspect = aspect;
         cameraSet = true;
