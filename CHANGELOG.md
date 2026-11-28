@@ -13,7 +13,103 @@ also part of every mod file name.
 
 ### Fixed
 
+- Taking damage tilts the view, and walking bobs it, as they do without RTX. A
+  camera mod that moves that view, such as Camera Overhaul or Shoulder Surfing,
+  moves the path-traced world with it, and the lens effects and the rain follow
+  it. Items in the hand follow the view, including a roll, and bob with the walk.
+- Standing in a nether portal warps the view, and a nausea effect such as a
+  pufferfish spins it, as they do without RTX, the rain included. The lens's
+  flares are left out while the view is warped, since they cannot follow it.
+- Looking through a mob in spectator, or through a freecam mod, keeps the world
+  visible.
 - The first load of a singleplayer world no longer flips the picture, hotbar and chat included, while shaders compile. That moment can stay black a little longer.
+
+## 0.4.0-pre.11 - 2026-11-15
+
+### Added
+
+- An orthographic view from another mod, such as OrthoCamera, shows with RTX
+  on. The runtime cannot trace a parallel projection, so the mod draws the scene
+  from far behind the camera through a narrow field of view, which comes within
+  a few hundredths of the game's own orthographic view. That view has no
+  fog, no lens effects and no rain streaks, and clouds between the far camera
+  and the scene cover it as they do without RTX. Under a roof, such as the
+  Nether's, the view shows the top of the roof, as the game does without Sodium (#34)
+
+### Changed
+
+- The water's wave normals are computed when the game starts, in about a second,
+  and no longer shipped as a 160 MB texture: the download is about 145 MB
+  smaller, and `textures\water_normals_flipbook.dds` is removed from the game
+  folder on the next launch. The water looks the same. After upstream's
+  generator (NVIDIAGameWorks/rtx-remix-minecraft#106)
+
+## 0.4.0-pre.10 - 2026-11-14
+
+### Fixed
+
+- With a light in hand, the player's shadow and reflection stay where the player
+  is and follow the view smoothly. The hidden body was held about a third of a
+  block behind and jumped in steps as the view turned (#33)
+- Item pickups, the elder guardian's warning and particles a mod draws in a group
+  of its own show with RTX on. Every particle group but the one Remix draws was
+  left out of the image
+
+## 0.4.0-pre.9 - 2026-11-13
+
+### Added
+
+- Distant Horizons: with a release other than 3.3.4, LOD terrain is built from
+  Distant Horizons' public data, out to 4096 blocks and coloured by block and biome
+  rather than with its textures, instead of none at all. 3.3.4 keeps the full LOD
+  terrain
+
+### Changed
+
+- Distant Horizons: its renderer is captured only with Distant Horizons 3.3.4, the
+  release the capture was written against. With another release the game starts,
+  logs a warning and keeps Distant Horizons' own drawing off the path-traced image,
+  where a changed internal could stop it while loading
+
+### Fixed
+
+- The debug world (Debug Mode world type) renders. A copper beacon whose facing lies
+  on its mount's axis, a state only commands and the debug world make, failed every
+  frame, and the picture stayed upside down and doubled
+- A frame that fails before it reaches Remix shows nothing of the world rather than
+  the previous frame turned upside down, and its error is logged once rather than
+  every frame
+
+## 0.4.0-pre.8 - 2026-11-13
+
+### Changed
+
+- Entities, block entities and the first-person hand are captured after vanilla's
+  own render queue and feature renderers have processed them, so what another mod
+  adds there is drawn without code written for that mod
+
+### Fixed
+
+- With Entity Model Features and a player model pack such as FA+Player, the
+  player's body animates with RTX on as it does without, and a held gun sits in
+  the animated hand (#29, #30)
+
+- Distant Horizons: LODs take the textures of a resource pack chosen inside a
+  world. They kept the old pack's until the world was entered again, and could
+  show the wrong texture on a block (#25)
+
+## 0.4.0-pre.7 - 2026-11-12
+
+### Fixed
+
+- A Figura avatar (NoFigura) shows in the path-traced world, with the text,
+  items and blocks a script attaches to it, and hides the vanilla player where
+  it asks to. With RTX on, the player drew with the vanilla model and skin and
+  the avatar did not draw at all (#30)
+
+## 0.4.0-pre.6 - 2026-11-12
+
+Tagged but not published; its change is in 0.4.0-pre.7.
 
 ## 0.4.0-pre.5 - 2026-11-11
 

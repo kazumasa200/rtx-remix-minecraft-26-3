@@ -19,6 +19,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.IntPredicate;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -45,7 +46,7 @@ import net.minecraft.world.phys.Vec3;
  * submits them closest-first under a {@code MAX_ENTITIES} budget.
  *
  * <p>Both paths submit through the vanilla {@link EntityRenderDispatcher} into a
- * {@link RemixSubmitCollector}, so Minecraft keeps ownership of animation, feature
+ * {@link VanillaFeatureCapture}, so Minecraft keeps ownership of animation, feature
  * renderers, multi-layer models and modded entities. Distant off-screen entities may replay a
  * cached pose instead of re-running the dispatcher; the world transform is still recomputed
  * every frame, so a reused pose lags an animation but never misplaces an entity.
@@ -87,7 +88,7 @@ public class RemixEntityPass {
     private static final int TYPE_LOG_INTERVAL = 300;
 
     private final RemixVertexConsumerProvider provider = new RemixVertexConsumerProvider();
-    private final RemixSubmitCollector collector = new RemixSubmitCollector(provider);
+    private final VanillaFeatureCapture featureCapture = new VanillaFeatureCapture(provider);
     /**
      * The per-type breakdown costs a HashMap probe per entity per frame and a
      * stream sort plus a dozen String.formats on the render thread every summary,
@@ -262,8 +263,8 @@ public class RemixEntityPass {
             return false;
         }
         long captureStart = System.nanoTime();
-        // Remix traces shadows from the scene lights, so the collector drops
-        // vanilla's blob shadow submits.
+        // Remix traces shadows from the scene lights, so the capture leaves
+        // vanilla's blob shadow submits unbuilt.
         EntityCaptureResult result;
         try {
             result = renderOneEntity(entity, state, camera, dispatcher, tickDelta,
@@ -434,7 +435,11 @@ public class RemixEntityPass {
                                    EntityRenderDispatcher dispatcher, CameraRenderState camera,
                                    RemixEntitySubmitter submitter) {
         int budget = Math.max(1, MAX_ENTITIES - capturedIds.size());
-        Entity self = Minecraft.getInstance().player;
+        Minecraft client = Minecraft.getInstance();
+        Entity self = client.player;
+        Camera view = client.gameRenderer.mainCamera();
+        Entity cameraEntity = view.entity();
+        boolean detached = view.isDetached();
         // Bounded to the budget, not to MAX_ENTITIES. Heap order is not distance order, so
         // keeping the first `budget` slots of a larger heap would keep the farthest entity
         // (slot 0 is the max) and drop near ones from the leaves. Letting the heap do the
@@ -449,6 +454,12 @@ public class RemixEntityPass {
         maxDistSq *= maxDistSq;
         for (Entity entity : world.entitiesForRendering()) {
             if (capturedIds.contains(entity.getId())) {
+                continue;
+            }
+            // Vanilla leaves out the body whose eyes this camera uses. The local
+            // player stays, that is the first-person shadow. A sleeping body is
+            // already in the in-place list.
+            if (sweepSkipsAttachedCameraBody(entity == cameraEntity, detached, entity == self)) {
                 continue;
             }
             double distSq = entity.distanceToSqr(cameraPos);
@@ -496,6 +507,15 @@ public class RemixEntityPass {
      */
     static boolean sweepAdmits(double distSq, double maxDistSq, boolean ownsLight) {
         return ownsLight || distSq <= maxDistSq;
+    }
+
+    /**
+     * The attached camera's own body. Spectator mobs and Freecam's fake player sit
+     * here, and submitting them puts the eye inside the head. The local player's
+     * first-person shadow is the one body that stays.
+     */
+    static boolean sweepSkipsAttachedCameraBody(boolean cameraEntity, boolean detached, boolean localPlayer) {
+        return cameraEntity && !detached && !localPlayer;
     }
 
     /**
@@ -751,8 +771,12 @@ public class RemixEntityPass {
 
         sharedMatrices.pushPose();
         try {
-            dispatcher.submit(state, camera, 0.0, 0.0, 0.0, sharedMatrices, collector);
+            dispatcher.submit(state, camera, 0.0, 0.0, 0.0, sharedMatrices, featureCapture.begin());
+            // Still inside the capture: the feature renderers pose the models, and every
+            // cuboid's pivot is read as it is drawn.
+            featureCapture.drain();
         } finally {
+            featureCapture.discard();
             // Both reset even if a renderer threw mid-traversal: the identity root
             // returns every pooled entry, and a capture left open would make the
             // next one look nested and keep its bone numbering. The bone count stays
