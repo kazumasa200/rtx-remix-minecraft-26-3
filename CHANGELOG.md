@@ -11,6 +11,18 @@ also part of every mod file name.
 
 ## Unreleased
 
+### Fixed
+
+- Taking damage tilts the view, and walking bobs it, as they do without RTX. A
+  camera mod that moves that view, such as Camera Overhaul or Shoulder Surfing,
+  moves the path-traced world with it, and the lens effects and the rain follow
+  it. Items in the hand follow the view, including a roll, and bob with the walk.
+- Standing in a nether portal warps the view, and a nausea effect such as a
+  pufferfish spins it, as they do without RTX, the rain included. The lens's
+  flares are left out while the view is warped, since they cannot follow it.
+- Looking through a mob in spectator, or through a freecam mod, keeps the world
+  visible.
+
 ## 0.4.0-pre.11 - 2026-11-15
 
 ### Added

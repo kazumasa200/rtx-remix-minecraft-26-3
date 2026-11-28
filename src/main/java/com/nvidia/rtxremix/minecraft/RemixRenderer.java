@@ -46,6 +46,9 @@ import com.nvidia.rtxremix.minecraft.weather.RainSurfaces;
 import com.nvidia.rtxremix.minecraft.weather.RemixWeatherRenderer;
 import com.nvidia.rtxremix.minecraft.lens.LensEffects;
 import com.nvidia.rtxremix.minecraft.camera.CameraController;
+import com.nvidia.rtxremix.minecraft.camera.LevelViewPose;
+import com.nvidia.rtxremix.minecraft.camera.PortalWarp;
+import com.nvidia.rtxremix.minecraft.camera.WorldCameraAxes;
 import com.nvidia.rtxremix.minecraft.logic.ConfLayerDriver;
 import com.nvidia.rtxremix.minecraft.logic.ZoneRegistry;
 import com.nvidia.rtxremix.minecraft.entity.EntityRenderContext;
@@ -81,7 +84,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Vector3fc;
+import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
 import org.lwjgl.sdl.SDLProperties;
@@ -1327,16 +1330,63 @@ public class RemixRenderer {
     }
 
     /**
-     * Updates the Remix camera from Minecraft's camera
+     * Portal and nausea strength already lerped into this frame's render state.
+     * The distortion slider is squared, matching {@code GameRenderer.renderLevel}.
+     */
+    private static float portalWarpIntensity(Minecraft client) {
+        PlayerRenderState player = client.gameRenderer.gameRenderState().levelRenderState.playerRenderState;
+        if (!player.hasPlayer) {
+            return 0.0f;
+        }
+        return PortalWarp.intensity(
+                player.portalEffectIntensity,
+                player.nauseaEffectIntensity,
+                client.gameRenderer.gameRenderState().optionsRenderState.screenEffectScale);
+    }
+
+    /** The warped camera's matrices, rebuilt in place each frame the warp is on. */
+    private final Matrix4f cameraView = new Matrix4f();
+    private final Matrix4f cameraProjection = new Matrix4f();
+    private final float[] viewFloats = new float[16];
+    private final float[] projectionFloats = new float[16];
+
+    /**
+     * One view and one projection for the world and the hand. Differing projections
+     * would make Remix rebuild its view-model correction, which stays identity when
+     * both cameras match.
+     */
+    private void submitCameraPair(Matrix4f view, Matrix4f projection) {
+        view.get(viewFloats);
+        projection.get(projectionFloats);
+        remixApi.setupCamera(CameraInfo.builder()
+                .type(CameraType.WORLD)
+                .view(viewFloats)
+                .projection(projectionFloats)
+                .build());
+        remixApi.setupCamera(CameraInfo.builder()
+                .type(CameraType.VIEW_MODEL)
+                .view(viewFloats)
+                .projection(projectionFloats)
+                .build());
+    }
+
+    /**
+     * Updates the Remix camera from Minecraft's camera. The quaternion carries roll, which
+     * Do a Barrel Roll writes into {@code setRotation}; yaw and pitch alone stay level.
+     * {@code renderLevel}'s pose, captured after {@code bobHurt} and {@code bobView},
+     * adds damage tilt, view bobbing, and any camera mod injected there.
+     * The portal and nausea warp is the view-space scale {@code renderLevel} applies
+     * outside that pose. It is sent as raw matrices only while the effect is on. The
+     * projection stays a plain frustum so Remix can still read near, far and fov.
      */
     private void updateCamera(Camera camera, float tickDelta) {
         try {
             Vec3 pos = camera.position();
             // The camera's own axes, not ones rebuilt from its yaw and pitch: a mod that rolls the
             // camera turns its rotation, which yaw and pitch do not show (#28).
-            Vector3fc forward = camera.forwardVector();
-            Vector3fc up = camera.upVector();
-            Vector3fc left = camera.leftVector();
+            WorldCameraAxes.Axes axes = WorldCameraAxes.fromCamera(
+                    camera.forwardVector(), camera.leftVector(), camera.upVector());
+            Matrix4f levelPose = LevelViewPose.consume();
 
             Minecraft client = Minecraft.getInstance();
             float worldFov = camera.getFov();
@@ -1344,13 +1394,34 @@ public class RemixRenderer {
             int height = client.getWindow().getHeight();
             float aspect = (float) width / (float) height;
             float lodRadius = lodTerrain != null ? lodTerrain.radiusBlocks() : 0f;
+            float farPlane = Math.max(1000.0f, lodRadius * 1.25f);
+
+            // An orthographic view is drawn from far behind the game's camera (OrthographicView),
+            // without the level's pose or the portal warp. The lens and the weather keep the
+            // game's camera there: neither draws in that view.
+            orthographicView.update(camera);
+            boolean orthographic = orthographicView.active();
+            float sceneX = SceneSpace.x(pos.x);
+            float sceneY = SceneSpace.y(pos.y);
+            float sceneZ = SceneSpace.z(pos.z);
+            LevelViewPose.PlacedCamera placed = LevelViewPose.place(
+                    axes, sceneX, sceneY, sceneZ, orthographic ? null : levelPose);
+            float portalIntensity = orthographic ? 0.0f : portalWarpIntensity(client);
+            float spinningAngle = client.gameRenderer.gameRenderState().levelRenderState.playerRenderState.spinningEffectAngle;
+
+            // The lens and the weather take the camera Remix is handed, so what they place by it
+            // stays on the image through view bobbing, the hurt tilt and other mods' rolls. The
+            // weather draws through one matrix and takes the portal warp as vanilla does; the
+            // lens builds its rays from a frustum and cannot, so it leaves its flares out under it.
             if (weatherRenderer != null) {
                 weatherRenderer.updateCamera(
                         camera,
+                        orthographic ? null : levelPose,
+                        spinningAngle,
+                        portalIntensity,
                         worldFov,
                         aspect);
             }
-            float farPlane = Math.max(1000.0f, lodRadius * 1.25f);
             LightManager.SkyLightState sky = lightManager != null
                     ? lightManager.getSkyLightState() : LightManager.SkyLightState.empty();
             // Only a sky with a lit sun draws its starburst; the empty state's sun points up.
@@ -1358,22 +1429,23 @@ public class RemixRenderer {
             if (textureManager != null) {
                 lensEffects.setWaterIor(textureManager.getWaterIor());
             }
-            lensEffects.updateCamera(camera, client.level, worldFov, aspect, farPlane, sunDirection);
+            lensEffects.updateCamera(camera, client.level, placed.axes(),
+                    pos.x + (placed.sceneX() - sceneX),
+                    pos.y + (placed.sceneY() - sceneY),
+                    pos.z + (placed.sceneZ() - sceneZ),
+                    portalIntensity > 0.0f, worldFov, aspect, farPlane, sunDirection);
 
-            // An orthographic view is drawn from far behind the game's camera (OrthographicView).
-            // The lens and the weather above keep the game's camera: neither draws in that view.
-            orthographicView.update(camera);
             float nearPlane = 0.05f;
             double x = pos.x;
             double y = pos.y;
             double z = pos.z;
-            if (orthographicView.active()) {
+            if (orthographic) {
                 float back = orthographicView.distance();
                 float right = orthographicView.centerX();
                 float above = orthographicView.centerY();
-                x += -forward.x() * back - left.x() * right + up.x() * above;
-                y += -forward.y() * back - left.y() * right + up.y() * above;
-                z += -forward.z() * back - left.z() * right + up.z() * above;
+                x += -axes.forwardX() * back + axes.rightX() * right + axes.upX() * above;
+                y += -axes.forwardY() * back + axes.rightY() * right + axes.upY() * above;
+                z += -axes.forwardZ() * back + axes.rightZ() * right + axes.upZ() * above;
                 worldFov = orthographicView.fovYDegrees();
                 aspect = orthographicView.aspect();
                 nearPlane = orthographicView.nearPlane();
@@ -1382,33 +1454,44 @@ public class RemixRenderer {
             this.farPlane = farPlane;
             this.nearPlane = nearPlane;
 
-            CameraInfoParameterizedEXT worldCameraParams = CameraInfoParameterizedEXT.builder()
-                .position(SceneSpace.x(x), SceneSpace.y(y), SceneSpace.z(z))
-                .forward(forward.x(), forward.y(), forward.z())
-                .up(up.x(), up.y(), up.z())
-                .right(-left.x(), -left.y(), -left.z())
-                .fovYInDegrees(worldFov)
-                .aspect(aspect)
-                .nearPlane(nearPlane)
-                .farPlane(farPlane)
-                .build();
-    
-            CameraInfo worldCameraInfo = CameraInfo.builder()
-                .type(CameraType.WORLD)
-                .parameterizedExt(worldCameraParams)
-                .build();
-    
-            CameraInfo viewModelCameraInfo = CameraInfo.builder()
-                .type(CameraType.VIEW_MODEL)
-                // The hand-FOV adjustment is already applied to first-person
-                // bones. Supplying the exact world camera keeps Remix's
-                // perspective-correction matrix at identity while retaining
-                // its per-frame view-model transform/history update.
-                .parameterizedExt(worldCameraParams)
-                .build();
-    
-            remixApi.setupCamera(worldCameraInfo);
-            remixApi.setupCamera(viewModelCameraInfo);
+            if (portalIntensity > 0.0f) {
+                PortalWarp.worldToView(cameraView, axes, sceneX, sceneY, sceneZ);
+                PortalWarp.projection(cameraProjection, worldFov, aspect, nearPlane, farPlane);
+                PortalWarp.apply(cameraView, spinningAngle, portalIntensity);
+                LevelViewPose.premultiply(cameraView, levelPose);
+                submitCameraPair(cameraView, cameraProjection);
+            } else {
+                WorldCameraAxes.Axes view = placed.axes();
+                CameraInfoParameterizedEXT worldCameraParams = CameraInfoParameterizedEXT.builder()
+                    .position(orthographic ? SceneSpace.x(x) : placed.sceneX(),
+                            orthographic ? SceneSpace.y(y) : placed.sceneY(),
+                            orthographic ? SceneSpace.z(z) : placed.sceneZ())
+                    .forward(view.forwardX(), view.forwardY(), view.forwardZ())
+                    .up(view.upX(), view.upY(), view.upZ())
+                    .right(view.rightX(), view.rightY(), view.rightZ())
+                    .fovYInDegrees(worldFov)
+                    .aspect(aspect)
+                    .nearPlane(nearPlane)
+                    .farPlane(farPlane)
+                    .build();
+
+                CameraInfo worldCameraInfo = CameraInfo.builder()
+                    .type(CameraType.WORLD)
+                    .parameterizedExt(worldCameraParams)
+                    .build();
+
+                CameraInfo viewModelCameraInfo = CameraInfo.builder()
+                    .type(CameraType.VIEW_MODEL)
+                    // The hand-FOV adjustment is already applied to first-person
+                    // bones. Supplying the exact world camera keeps Remix's
+                    // perspective-correction matrix at identity while retaining
+                    // its per-frame view-model transform/history update.
+                    .parameterizedExt(worldCameraParams)
+                    .build();
+
+                remixApi.setupCamera(worldCameraInfo);
+                remixApi.setupCamera(viewModelCameraInfo);
+            }
             int renderDistance = ClientViewDistance.chunks();
             float viewDistanceStrength = viewDistanceFade.layerStrength(renderDistance);
             float lodFadeStrength = viewDistanceFade.lodLayerStrength(renderDistance, lodRadius);
