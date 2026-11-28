@@ -11,7 +11,8 @@
         "ClientApiFadeMixin",
         "LodBufferContainerMixin",
         "LodRenderSectionMixin",
-        "MinecraftClientWrapperMixin"
+        "MinecraftClientWrapperMixin",
+        "RenderableBoxGroupMixin"
     ],
     "injectors": {
         "defaultRequire": 1

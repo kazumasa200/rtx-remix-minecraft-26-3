@@ -17,6 +17,8 @@ also part of every mod file name.
   mods add, can run the Overworld's day or hold the sky at a chosen hour:
   Clockless Time, under Sky on the Lighting page. Only what you see changes; the
   server keeps its own time (#37)
+- Distant Horizons: beacon beams past the render distance show with RTX on, as
+  do other boxes the mod or its add-ons draw through its API (#36)
 
 ### Fixed
 

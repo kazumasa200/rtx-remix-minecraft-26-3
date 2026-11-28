@@ -533,6 +533,14 @@ glowstone and lit redstone lamps came out as stone; every block that gives off
 light, liquids aside, is marked illuminated through its block-state event
 (`DistantHorizonsCompat`), bound before a world loads since the LOD mod caches a
 state's material.
+The boxes the LOD mod draws for itself or another mod through its API, its beacon
+beams past the render distance among them, are followed from each group's creation
+to its close (`RenderableBoxGroupMixin`), since its rendering is cancelled while
+Remix draws, and each group becomes one retained mesh (`LodBoxes`, #36): glowing
+boxes in the palette's emissive material at the terrain's emission, the rest in
+their colour. A group's mesh is built again when its boxes change. The beacon group
+keeps the LOD mod's cut to what lies past Minecraft's render distance, which it
+makes while it draws; its clouds are left out, as the mod draws its own.
 
 **Allocation.** The collector's concurrent work is what stretches frames at
 high render distance, so the hot vanilla paths that run per section or per

@@ -136,6 +136,8 @@ public final class LodTerrain {
     private final ConcurrentLinkedQueue<BuildResult> completed = new ConcurrentLinkedQueue<>();
     private final TerrainAssetRetirementQueue retirement =
             new TerrainAssetRetirementQueue(new TerrainNativeCallStats());
+    /** The LOD mod's own boxes and other mods' through its API, such as distant beacon beams. */
+    private final LodBoxes boxes = new LodBoxes();
     private final List<LodSection> live = new ArrayList<>();
     private final ArrayDeque<LodSection> buildQueue = new ArrayDeque<>();
     private final List<LodSection> awaited = new ArrayList<>();
@@ -314,6 +316,8 @@ public final class LodTerrain {
         updateClip(camera, terrain);
         if (tiles != null) tiles.refresh(api);
         startBuilds(textures);
+        boxes.update(api, textures != null ? glowMaterial(textures.terrainEmissionIntensity()) : null,
+                groundMaterial(), retirement, camera.x, camera.z, ClientViewDistance.chunks() * 16.0);
         retirement.drainFrame();
         timer.count(cntAwaited, awaited.size());
         timer.count(cntLingering, lingering.size());
@@ -351,6 +355,7 @@ public final class LodTerrain {
             requestBuild(section);
             if (section.enabled) setSwap(section, SWAP_AWAITED);
         }
+        boxes.clear(retirement);
         retirement.clear();
         // Every instance is gone, so the emission strength can change with the reload.
         destroyPaletteMaterials();
@@ -403,6 +408,7 @@ public final class LodTerrain {
             }
             live.clear();
             buildQueue.clear();
+            boxes.clear(retirement);
             // Nothing drains the queue while stopped, so the scene must lose them now.
             retirement.clear();
         }
