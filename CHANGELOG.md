@@ -11,6 +11,8 @@ also part of every mod file name.
 
 ## Unreleased
 
+## 0.4.0-pre.12 - 2026-11-29
+
 ### Added
 
 - A dimension with the Overworld's sky but no time of day of its own, as some
