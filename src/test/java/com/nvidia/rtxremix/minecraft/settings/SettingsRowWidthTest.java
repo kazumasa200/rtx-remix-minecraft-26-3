@@ -113,6 +113,7 @@ class SettingsRowWidthTest {
             entry("rtxremix.setting.clouds.height", "-128.00"),
             entry("rtxremix.setting.sky.sunIntensity", "100.00"),
             entry("rtxremix.setting.sky.sunSize", "20.00"),
+            entry("rtxremix.setting.sky.clocklessTime", "Day Cycle"),
             entry("rtxremix.setting.sky.moonIntensity", "10.00"),
             entry("rtxremix.setting.sky.dayAmbient", "5.00"),
             entry("rtxremix.setting.sky.nightAmbient", "10.00"),

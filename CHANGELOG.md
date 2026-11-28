@@ -11,6 +11,13 @@ also part of every mod file name.
 
 ## Unreleased
 
+### Added
+
+- A dimension with the Overworld's sky but no time of day of its own, as some
+  mods add, can run the Overworld's day or hold the sky at a chosen hour:
+  Clockless Time, under Sky on the Lighting page. Only what you see changes; the
+  server keeps its own time (#37)
+
 ### Fixed
 
 - Taking damage tilts the view, and walking bobs it, as they do without RTX. A

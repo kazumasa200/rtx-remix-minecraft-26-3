@@ -77,6 +77,13 @@ which looks razor sharp at block scale. The runtime spreads the same light over
 the wider disc, so nothing grows brighter, and the sun and moon drawn in the sky
 keep their size. 1 is their real width.
 
+**Clockless Time** is for a dimension that shows the Overworld's sky but keeps
+no time of day of its own, as some mods' dimensions do, so its sun and sky
+never move. Day Cycle runs the Overworld's day there by the world's game time,
+and an hour holds the sky at that hour. Only what you see changes: the server's
+time is untouched, and Minecraft's own sky follows as well. Off leaves such a
+dimension as it is, and a dimension with a day of its own is never changed.
+
 **Cloud Style** picks one of four looks. Classic voxelizes Minecraft's own
 clouds, Procedural draws puffy meshes, and Reimagined draws large rounded
 blocky clumps in one or two thick layers; all three are world geometry, so

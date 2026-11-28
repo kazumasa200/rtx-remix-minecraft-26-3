@@ -27,6 +27,7 @@
         "ChunkSkyLightMixin",
         "ClientChunkManagerMixin",
         "ClientChunkMixin",
+        "ClientLevelTimelineMixin",
         "ClientWorldColorMixin",
         "ClientWorldMixin",
         "CommandEncoderGlyphMirrorMixin",

@@ -16,6 +16,7 @@ import com.nvidia.rtxremix.minecraft.RemixRenderer;
 import com.nvidia.rtxremix.minecraft.cloud.CloudRenderer;
 import com.nvidia.rtxremix.minecraft.cloud.CloudStyle;
 import com.nvidia.rtxremix.minecraft.RtxRemixMod;
+import com.nvidia.rtxremix.minecraft.sky.ClocklessSkyTime;
 import com.nvidia.rtxremix.minecraft.sky.SkyLook;
 import com.nvidia.rtxremix.minecraft.lens.LensEffects;
 import com.nvidia.rtxremix.minecraft.lens.LensLook;
@@ -162,6 +163,10 @@ public final class RtxSettingsFactory {
                 1.0,
                 SkyRenderer::getMinimumCelestialWeatherVisibility,
                 SkyRenderer::setMinimumCelestialWeatherVisibility));
+        list.add(RtxSetting.ofInt(RtxOptionFactory.CLOCKLESS_TIME_ID, SettingGroup.SKY,
+                "rtxremix.setting.sky.clocklessTime", "rtxremix.setting.sky.clocklessTime.tip",
+                ClocklessSkyTime.OFF, ClocklessSkyTime.MAX, ClocklessSkyTime.OFF,
+                ClocklessSkyTime::get, ClocklessSkyTime::set));
 
         // --- Sky appearance ---
         list.add(skyLookFloat(renderer, "sky.saturation", "rtxremix.setting.sky.saturation",

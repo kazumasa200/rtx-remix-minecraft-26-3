@@ -266,6 +266,14 @@ extracts only through its own `SkyRenderer`; vanilla makes that renderer in a
 sky pass that lava, powder snow, blindness and, with Sodium, any fluid skip, so
 `WorldRendererMixin` makes it at the head of the level render, or a session
 begun under water had no sun or sky for Remix.
+A dimension type that shows the overworld's sky but names no timeline that turns
+the sun keeps its sun, moon and sky where its attributes put them, as some mods'
+dimensions do. Clockless Time (Lighting page, Sky) lays the overworld's timelines
+over such a dimension on the client, read from a clock of `ClocklessSkyTime`'s
+own: the level's game time for a day cycle, or a fixed hour
+(`ClientLevelTimelineMixin`, #37). Its layers pass the value through while the
+setting is off, so a change applies within a tick; the server's time is untouched,
+and vanilla's raster sky follows as well.
 
 **Overlay input.** `RemixInputGate` owns the Minecraft-side capture session for
 the Remix overlays; `KeyboardMixin` and `MouseMixin` route SDL input events

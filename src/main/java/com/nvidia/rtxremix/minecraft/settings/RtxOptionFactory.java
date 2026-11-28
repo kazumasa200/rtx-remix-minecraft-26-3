@@ -8,6 +8,7 @@ import com.mojang.serialization.Codec;
 import com.nvidia.rtxremix.minecraft.UnfocusedFramerateLimit;
 import com.nvidia.rtxremix.minecraft.cloud.CloudStyle;
 import com.nvidia.rtxremix.minecraft.lod.LodTerrain;
+import com.nvidia.rtxremix.minecraft.sky.ClocklessSkyTime;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Function;
@@ -24,6 +25,7 @@ final class RtxOptionFactory {
     static final String LIGHT_DISTANCE_ID = "dist.light";
     static final String SUN_INTENSITY_ID = "sky.sunIntensity";
     static final String CLOUD_STYLE_ID = "clouds.style";
+    static final String CLOCKLESS_TIME_ID = "sky.clocklessTime";
     static final String TERRAIN_EMISSION_MULTIPLIER_ID =
             "materials.terrainEmissionMultiplier";
     static final double SUN_MIN_NONZERO_INTENSITY = 0.01;
@@ -261,6 +263,15 @@ final class RtxOptionFactory {
     static Component intValueText(String settingId, int value) {
         if (CLOUD_STYLE_ID.equals(settingId)) {
             return Component.translatable(CloudStyle.of(value).labelKey());
+        }
+        if (CLOCKLESS_TIME_ID.equals(settingId)) {
+            int hour = ClocklessSkyTime.hour(value);
+            if (hour >= 0) {
+                return Component.literal(String.format("%02d:00", hour));
+            }
+            return Component.translatable(value == ClocklessSkyTime.CYCLE
+                    ? "rtxremix.settings.value.dayCycle"
+                    : "rtxremix.settings.value.off");
         }
         if (UNFOCUSED_FRAMERATE_ID.equals(settingId)) {
             // Vanilla's own Max Framerate wording, so the two read alike.
