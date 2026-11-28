@@ -17,10 +17,10 @@ import org.slf4j.LoggerFactory;
  * Copies the Remix output texture over Minecraft's main render target, fully
  * opaque, after the world and first-person model have been submitted and
  * before the screen overlays and HUD. A fresh Remix write is Vulkan-oriented
- * and is flipped upright once. While {@link CompositeHold} is checking for a
- * leftover composite, that flip lands in a private texture and the main target
- * copies the private texture straight, so the HUD picture copied back for
- * present is never itself flipped.
+ * and is flipped upright once. Once the lens and the weather have drawn over it,
+ * the finished world is kept in a private texture, and a frame Remix did not
+ * replace ({@link CompositeHold}) copies that texture straight, so the HUD picture
+ * copied back for present is never itself flipped.
  *
  * <p>Render thread only. Minecraft runs on its OpenGL backend whenever the mod
  * is active, so the copy is a framebuffer blit on the backend's own context.
@@ -40,7 +40,7 @@ public class TextureOverlay {
      */
     private int sourceFbo;
     private int targetFbo;
-    /** Upright copy of the last Remix world. The composite never lands here. */
+    /** The last finished world, lens and weather in it. The composite never lands here. */
     private int lastWorldTex;
     private int lastWorldFbo;
     private int lastWorldWidth;
@@ -53,9 +53,8 @@ public class TextureOverlay {
     }
 
     /**
-     * Renders the world under the HUD. A real Remix write is flipped once into
-     * the private copy when the decision asks for that. The composite path
-     * blits that copy straight.
+     * Renders the world under the HUD: a real Remix write flipped upright, or for a
+     * frame Remix did not replace the private copy of the last finished world straight.
      *
      * @param textureId The shared Remix color texture
      */
@@ -82,46 +81,53 @@ public class TextureOverlay {
             return;
         }
 
-        int sourceWidth = GL45C.glGetTextureLevelParameteri(texId, 0, GL45C.GL_TEXTURE_WIDTH);
-        int sourceHeight = GL45C.glGetTextureLevelParameteri(texId, 0, GL45C.GL_TEXTURE_HEIGHT);
-        if (decision.updateLastWorld()) {
-            copyIntoLastWorld(texId, sourceWidth, sourceHeight);
-        }
-        boolean showHeld = decision.source() == CompositeHold.Source.LAST_WORLD && holdsWorld(sourceWidth, sourceHeight);
-
         // Opaque: the Remix image replaces vanilla's output rather than blending
         // with it, and it neither tests nor writes depth. A fresh Vulkan write is
-        // stored top to bottom. The private copy is already upright.
+        // stored top to bottom. The private copy is the main target's own picture.
         GlStateManager._disableScissorTest();
         bindTarget(glColor.glId());
-        if (showHeld) {
+        if (decision.source() == CompositeHold.Source.LAST_WORLD
+                && holdsWorld(mainTarget.width, mainTarget.height)) {
             bindSource(lastWorldTex);
-            blitSourceToTarget(sourceWidth, sourceHeight, mainTarget.width, mainTarget.height, false);
+            blitSourceToTarget(mainTarget.width, mainTarget.height, mainTarget.width, mainTarget.height, false);
             return;
         }
+        int sourceWidth = GL45C.glGetTextureLevelParameteri(texId, 0, GL45C.GL_TEXTURE_WIDTH);
+        int sourceHeight = GL45C.glGetTextureLevelParameteri(texId, 0, GL45C.GL_TEXTURE_HEIGHT);
         bindSource(texId);
-        boolean flipY = decision.flipInterop() || (decision.updateLastWorld() && !holdsWorld(sourceWidth, sourceHeight));
-        blitSourceToTarget(sourceWidth, sourceHeight, mainTarget.width, mainTarget.height, flipY);
+        blitSourceToTarget(sourceWidth, sourceHeight, mainTarget.width, mainTarget.height, decision.flipInterop());
     }
 
-    /** Flips a fresh Vulkan write into the private texture. A composite is never passed here. */
-    private void copyIntoLastWorld(int texId, int width, int height) {
-        int format = GL45C.glGetTextureLevelParameteri(texId, 0, GL45C.GL_TEXTURE_INTERNAL_FORMAT);
-        if (!ensureLastWorld(width, height, format)) {
+    /**
+     * Keeps the main target's finished world, the lens and the weather drawn over it and
+     * the HUD not yet, as the private copy a frame Remix did not replace shows instead.
+     * Call once those have drawn on a frame whose decision asks to keep it.
+     */
+    public void keepFinishedWorld() {
+        if (client == null || client.getWindow() == null) {
             return;
         }
-        bindSource(texId);
+        RenderTarget mainTarget = client.gameRenderer.mainRenderTarget();
+        if (!(mainTarget.getColorTexture() instanceof GlTexture glColor)) {
+            return;
+        }
+        int format = GL45C.glGetTextureLevelParameteri(glColor.glId(), 0, GL45C.GL_TEXTURE_INTERNAL_FORMAT);
+        if (!ensureLastWorld(mainTarget.width, mainTarget.height, format)) {
+            return;
+        }
+        bindSource(glColor.glId());
+        GlStateManager._disableScissorTest();
         GL45C.glBlitNamedFramebuffer(
                 sourceFbo,
                 lastWorldFbo,
                 0,
                 0,
-                width,
-                height,
+                mainTarget.width,
+                mainTarget.height,
                 0,
-                height,
-                width,
                 0,
+                mainTarget.width,
+                mainTarget.height,
                 GL45C.GL_COLOR_BUFFER_BIT,
                 GL45C.GL_NEAREST);
     }
@@ -145,6 +151,7 @@ public class TextureOverlay {
         if (lastWorldFbo == 0) {
             lastWorldFbo = GL45C.glCreateFramebuffers();
             GL45C.glNamedFramebufferDrawBuffer(lastWorldFbo, GL45C.GL_COLOR_ATTACHMENT0);
+            GL45C.glNamedFramebufferReadBuffer(lastWorldFbo, GL45C.GL_COLOR_ATTACHMENT0);
         }
         GL45C.glNamedFramebufferTexture(lastWorldFbo, GL45C.GL_COLOR_ATTACHMENT0, lastWorldTex, 0);
         lastWorldWidth = width;

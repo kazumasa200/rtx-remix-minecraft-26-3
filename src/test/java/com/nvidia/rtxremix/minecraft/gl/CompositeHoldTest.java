@@ -18,10 +18,12 @@ class CompositeHoldTest {
         for (int frame = 0; frame < CompositeHold.REAL_FRAMES_TO_DISARM; frame++) {
             CompositeHold.Decision decision = hold.advancedWhileArmed(true, false);
             assertTrue(hold.isArmed(), "frame " + frame);
-            assertEquals(CompositeHold.Source.LAST_WORLD, decision.source());
+            // A new world is shown and kept as in steady play; only the stamp check stays on.
+            assertEquals(CompositeHold.Source.INTEROP, decision.source());
+            assertTrue(decision.flipInterop());
             assertTrue(decision.updateLastWorld());
+            assertTrue(decision.sampleEffects());
             assertTrue(decision.stampOnPresent());
-            assertFalse(decision.flipInterop());
         }
     }
 
@@ -91,6 +93,18 @@ class CompositeHoldTest {
         assertFalse(opened.updateLastWorld());
         assertFalse(opened.sampleEffects());
         assertTrue(opened.stampOnPresent());
+    }
+
+    @Test
+    void anUnchangedSemaphoreInSteadyPlayShowsTheFinishedWorld() {
+        CompositeHold hold = disarm(new CompositeHold());
+
+        CompositeHold.Decision unchanged = hold.unchangedSemaphore(false);
+
+        assertFalse(hold.isArmed());
+        assertEquals(CompositeHold.Source.LAST_WORLD, unchanged.source());
+        assertFalse(unchanged.updateLastWorld());
+        assertFalse(unchanged.sampleEffects());
     }
 
     @Test

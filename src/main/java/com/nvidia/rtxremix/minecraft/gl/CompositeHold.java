@@ -10,11 +10,19 @@ package com.nvidia.rtxremix.minecraft.gl;
  * <p>The image Remix presents is the same image the overlay reads. After the HUD
  * is drawn, that image holds an upright composite. Shader compilation and a pause
  * still signal a finished submit, so a flip of that composite turns the previous
- * HUD upside down under the new one. While this check is armed the overlay shows
- * a private copy of the last real world and never flips the composite. Eight
- * replaced frames in a row with no screen open retire the check: steady play
- * flips the live image directly and does not read it back. Opening a screen arms
+ * HUD upside down under the new one. A frame Remix replaced is flipped in, drawn
+ * over by the lens and the weather, and then kept as a private copy of the
+ * finished world; a frame it did not replace shows that copy instead, lens and
+ * weather included, and never the composite. While this check is armed a moved
+ * timeline value is a new frame only when its stamp differs from the composite's.
+ * Eight replaced frames in a row with no screen open retire the check: steady play
+ * then trusts the timeline and does not read the image back. Opening a screen arms
  * the check again, and that one frame stays on the private copy.
+ *
+ * <p>The stamp is sixteen pixels on two rows. A world that is black on both, such
+ * as a view from inside a block or under the world, matches the saved composite
+ * too, so the hold can stay on behind an open screen there; the copy it shows is
+ * black as well.
  *
  * <p>No GL. The caller reads pixels only when a decision asks for the stamp.
  */
@@ -25,14 +33,15 @@ public final class CompositeHold {
     public enum Source {
         /** The shared Remix image. {@code flipInterop} says whether to flip it. */
         INTEROP,
-        /** The private upright copy of the last real world. Never flipped again. */
+        /** The private copy of the last finished world, lens and weather in it. Never flipped. */
         LAST_WORLD
     }
 
     /**
      * @param source where the overlay copies the world from
      * @param flipInterop Y-flip when {@code source} is {@link Source#INTEROP}
-     * @param updateLastWorld GPU-blit the interop image into the private copy, flipped once
+     * @param updateLastWorld keep the finished world as the private copy once the lens and
+     *                        the weather have drawn
      * @param sampleEffects lens and weather may sample the interop image this frame
      * @param stampOnPresent read the composite stamp after this frame is copied back
      */
@@ -44,8 +53,9 @@ public final class CompositeHold {
             boolean stampOnPresent) {
     }
 
-    private static final Decision STRAIGHT_INTEROP =
-            new Decision(Source.INTEROP, false, false, false, false);
+    /** A new world while the check is armed: shown and kept as in steady play, then stamped. */
+    private static final Decision ARMED_NEW_WORLD =
+            new Decision(Source.INTEROP, true, true, true, true);
     private static final Decision HELD_WORLD =
             new Decision(Source.LAST_WORLD, false, false, false, true);
     private static final Decision STRAIGHT_COMPOSITE =
@@ -67,9 +77,10 @@ public final class CompositeHold {
         }
         if (armed) {
             newFrameStreak = 0;
-            return finish(screenOpen, heldOrStraight());
         }
-        return finish(screenOpen, STRAIGHT_INTEROP);
+        // The image is the composite the last present copied in: show the finished world
+        // instead, which has no HUD in it to lie under the new one.
+        return finish(screenOpen, heldOrStraight());
     }
 
     /**
@@ -110,7 +121,7 @@ public final class CompositeHold {
         if (newFrameStreak > REAL_FRAMES_TO_DISARM) {
             newFrameStreak = REAL_FRAMES_TO_DISARM;
         }
-        return finish(screenOpen, new Decision(Source.LAST_WORLD, false, true, true, true));
+        return finish(screenOpen, ARMED_NEW_WORLD);
     }
 
     private boolean rearmBecauseScreenOpened(boolean screenOpen) {
@@ -122,7 +133,7 @@ public final class CompositeHold {
         return opened;
     }
 
-    /** Upright private copy when one exists, otherwise the composite copied straight. */
+    /** The finished world's private copy when one exists, otherwise the composite copied straight. */
     private Decision heldOrStraight() {
         return haveLastWorld ? HELD_WORLD : STRAIGHT_COMPOSITE;
     }

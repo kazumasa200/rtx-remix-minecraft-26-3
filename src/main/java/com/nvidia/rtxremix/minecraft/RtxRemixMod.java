@@ -686,13 +686,12 @@ public class RtxRemixMod implements ClientModInitializer {
                 CompositeHold.Decision overlay = renderer.overlayDecision();
                 mod.textureOverlay.render(remixTexture, overlay);
                 RemixWeatherRenderer weather = renderer.getWeatherRenderer();
-                if (!overlay.sampleEffects()) {
-                    // Lens and weather sample the Vulkan image on a frame that replaced it.
-                    // The leftover composite already contains last frame's effects.
-                } else if (renderer.getOrthographicView().active()) {
-                    // The lens and the weather place the scene from the game's camera, and this
-                    // image was drawn from far behind it: their haze, clouds and rain would land
-                    // in the wrong places, so the view goes without them.
+                if (!overlay.sampleEffects() || renderer.getOrthographicView().active()) {
+                    // A frame Remix did not replace shows the kept finished world, the lens and
+                    // the weather already in it. An orthographic image was drawn from far behind
+                    // the game's camera, and the lens and the weather place the scene from that
+                    // camera: their haze, clouds and rain would land in the wrong places, so the
+                    // view goes without them.
                     renderer.getLensEffects().skip();
                     if (weather != null) {
                         weather.beginCapture();
@@ -711,6 +710,9 @@ public class RtxRemixMod implements ClientModInitializer {
                                     .vertexCount(weather.getLastQuadCount() * 4);
                         }
                     }
+                }
+                if (overlay.updateLastWorld()) {
+                    mod.textureOverlay.keepFinishedWorld();
                 }
                 mod.modOverlay.composite();
             }
