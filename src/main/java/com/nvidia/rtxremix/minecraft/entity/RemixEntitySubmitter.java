@@ -831,6 +831,7 @@ public class RemixEntitySubmitter {
         collectCanvasBases(result);
         long paintedLayers = collectOverlayComposite(result);
         long decalLayers = collectDecalLayers(result, paintedLayers);
+        paintedLayers |= piecePaintedLayers;
         // The layer carries the ordinal it was assigned when the entity first
         // requested it. Counting position in this list instead would shift every
         // later layer's shell offset, and therefore its mesh key, on any frame
@@ -841,7 +842,7 @@ public class RemixEntitySubmitter {
                 if (i < Long.SIZE && (paintedLayers & (1L << i)) != 0) continue;
                 RemixVertexConsumerProvider.CapturedLayer layer = layers.get(i);
                 submitLayer(result, layer, worldTransform, baseCategoryFlags, policy, layer.layerIndex(),
-                        layer == compositeBody ? compositeTexture : null,
+                        compositeTextureFor(layer),
                         i < Long.SIZE && (decalLayers & (1L << i)) != 0);
             }
         } catch (RuntimeException | Error failure) {
@@ -855,14 +856,13 @@ public class RemixEntitySubmitter {
 
     /**
      * Finds the overlay layers that repeat the body and can be painted into its texture;
-     * see {@link OverlayComposite}. Leaves the body layer and its composite texture in
-     * {@link #compositeBody} and {@link #compositeTexture}, both null when there is none.
+     * see {@link OverlayComposite}. Leaves the body layer and its composite texture first in
+     * {@link #compositeBases} and {@link #compositeTextures}.
      *
      * @return the positions in the capture's layer list of the layers painted into the body
      */
     private long collectOverlayComposite(RemixEntityPass.EntityCaptureResult result) {
-        compositeBody = null;
-        compositeTexture = null;
+        compositeCount = 0;
         List<RemixVertexConsumerProvider.CapturedLayer> layers = result.layers();
         if (layers.size() < 2 || result.owner() instanceof Player) return 0L;
         RemixVertexConsumerProvider.CapturedLayer body = null;
@@ -889,23 +889,36 @@ public class RemixEntitySubmitter {
             painted |= 1L << i;
         }
         if (count > 0) {
-            compositeBody = body;
-            compositeTexture = OverlayComposite.texture(body.textureId(), overlayTextures, overlayTints, count);
+            compositeBases[0] = body;
+            compositeTextures[0] = OverlayComposite.texture(body.textureId(), overlayTextures, overlayTints, count);
+            compositeCount = 1;
         }
         return painted;
     }
 
+    /** The composite texture {@code layer} draws with, or null when nothing is painted into it. */
+    private Identifier compositeTextureFor(RemixVertexConsumerProvider.CapturedLayer layer) {
+        for (int i = 0; i < compositeCount; i++) {
+            if (compositeBases[i] == layer) return compositeTextures[i];
+        }
+        return null;
+    }
+
     /**
-     * Finds the cutout layers that repeat an earlier layer but were not painted into it,
-     * and whose texels all lie on that layer's ({@link #overlayLiesOnBase}): dyed leather's
-     * undyed overlay repeats the dyed layer, and the composite takes only the body's
-     * overlays, since a dyed piece's colour lives in its instance, part by part. Drawn as
-     * shells they showed black as the body's overlays did; they draw as decals instead
-     * ({@link #decalSurfaceMode}).
+     * Finds the cutout layers that repeat an earlier layer but were not painted into the
+     * body. Drawn as shells they showed black as the body's overlays did. One whose texels
+     * all lie on that layer's ({@link #overlayCoverage}), such as dyed leather's undyed
+     * overlay, draws as a decal ({@link #decalSurfaceMode}); a dyed piece's colour lives in
+     * its instance, part by part, so it cannot be painted in. One that fills that layer's
+     * holes, as horse leather armour's straps do, had no surface under it as a decal, so it
+     * is painted into the layer's texture with the layer's one tint baked in, when its parts
+     * are cuboids that share one; the layer then draws white. Leaves the painted layers in
+     * {@link #piecePaintedLayers}.
      *
-     * @return the positions in the capture's layer list of those layers
+     * @return the positions in the capture's layer list of the layers drawn as decals
      */
     private long collectDecalLayers(RemixEntityPass.EntityCaptureResult result, long painted) {
+        piecePaintedLayers = 0L;
         List<RemixVertexConsumerProvider.CapturedLayer> layers = result.layers();
         int limit = Math.min(layers.size(), Long.SIZE);
         long decals = 0L;
@@ -919,47 +932,80 @@ public class RemixEntitySubmitter {
             }
             for (int j = 0; j < i; j++) {
                 RemixVertexConsumerProvider.CapturedLayer base = layers.get(j);
-                if (base.textureId() != null && !texture.equals(base.textureId())
-                        && OverlayComposite.repeatsBase(base.consumer(), layer.consumer(), result.boneData())) {
-                    if (overlayLiesOnBase(base.textureId(), texture)) decals |= 1L << i;
-                    break;
+                if (base.textureId() == null || texture.equals(base.textureId())
+                        || !OverlayComposite.repeatsBase(base.consumer(), layer.consumer(), result.boneData())) {
+                    continue;
                 }
+                int coverage = overlayCoverage(base.textureId(), texture);
+                if (coverage == OVERLAY_LIES_ON_BASE) {
+                    decals |= 1L << i;
+                } else if (coverage == OVERLAY_FILLS_BASE) {
+                    int tint = sharedCuboidTint(base.consumer());
+                    if (tint != 0 && (painted & (1L << j)) == 0 && compositeTextureFor(base) == null
+                            && compositeCount < compositeBases.length) {
+                        overlayTextures[0] = texture;
+                        overlayTints[0] = layer.consumer().getPartTint(0);
+                        compositeBases[compositeCount] = base;
+                        compositeTextures[compositeCount] = OverlayComposite.texture(
+                                base.textureId(), tint, overlayTextures, overlayTints, 1);
+                        compositeCount++;
+                        piecePaintedLayers |= 1L << i;
+                    }
+                }
+                break;
             }
         }
         return decals;
     }
 
+    /** The tint every part of {@code consumer} carries when they are all cuboids, or 0. */
+    private static int sharedCuboidTint(RemixCapturingConsumer consumer) {
+        int parts = consumer.getPartCount();
+        if (parts == 0) return 0;
+        int tint = consumer.getPartTint(0);
+        for (int p = 0; p < parts; p++) {
+            if (consumer.getPartSides(p) == null || consumer.getPartTint(p) != tint) return 0;
+        }
+        return tint;
+    }
+
+    private static final int OVERLAY_COVERAGE_UNKNOWN = 0;
+    private static final int OVERLAY_LIES_ON_BASE = 1;
+    private static final int OVERLAY_FILLS_BASE = 2;
+
     /**
-     * Whether every texel {@code overlay}'s resource shows lies on one {@code base}'s shows,
-     * read once per pair until the next resource reload; false when either is not a
-     * resource. A decal needs a surface under it wherever it draws: horse leather armour's
-     * straps fill the holes of its dyed layer instead, and as a decal they drew black.
+     * Whether every texel {@code overlay}'s resource shows lies on one {@code base}'s shows
+     * ({@link #OVERLAY_LIES_ON_BASE}), or not ({@link #OVERLAY_FILLS_BASE}), read once per
+     * pair until the next resource reload; {@link #OVERLAY_COVERAGE_UNKNOWN} when either is
+     * not a resource or their sizes differ.
      */
-    private boolean overlayLiesOnBase(Identifier base, Identifier overlay) {
+    private int overlayCoverage(Identifier base, Identifier overlay) {
         long key = OverlayComposite.pairKey(base, overlay);
-        Boolean known = overlayCoverage.get(key);
+        Integer known = overlayCoverage.get(key);
         if (known == null) {
-            known = readOverlayLiesOnBase(base, overlay);
+            known = readOverlayCoverage(base, overlay);
             overlayCoverage.put(key, known);
         }
         return known;
     }
 
-    private static boolean readOverlayLiesOnBase(Identifier base, Identifier overlay) {
+    private static int readOverlayCoverage(Identifier base, Identifier overlay) {
         Minecraft client = Minecraft.getInstance();
-        if (client == null) return false;
+        if (client == null) return OVERLAY_COVERAGE_UNKNOWN;
         ResourceManager rm = client.getResourceManager();
         Optional<Resource> baseResource = rm.getResource(base);
         Optional<Resource> overlayResource = rm.getResource(overlay);
-        if (baseResource.isEmpty() || overlayResource.isEmpty()) return false;
+        if (baseResource.isEmpty() || overlayResource.isEmpty()) return OVERLAY_COVERAGE_UNKNOWN;
         try (NativeImage baseImage = NativeImage.read(baseResource.get().open());
              NativeImage overlayImage = NativeImage.read(overlayResource.get().open())) {
             int w = baseImage.getWidth();
             int h = baseImage.getHeight();
-            return overlayImage.getWidth() == w && overlayImage.getHeight() == h
-                    && OverlayComposite.liesOn(abgrToRGBA(baseImage, w, h), abgrToRGBA(overlayImage, w, h));
+            if (overlayImage.getWidth() != w || overlayImage.getHeight() != h) return OVERLAY_COVERAGE_UNKNOWN;
+            return OverlayComposite.liesOn(abgrToRGBA(baseImage, w, h), abgrToRGBA(overlayImage, w, h))
+                    ? OVERLAY_LIES_ON_BASE
+                    : OVERLAY_FILLS_BASE;
         } catch (IOException e) {
-            return false;
+            return OVERLAY_COVERAGE_UNKNOWN;
         }
     }
 
@@ -1271,10 +1317,15 @@ public class RemixEntitySubmitter {
     /** Per-entity scratch for {@link #collectOverlayComposite}; vanilla stacks at most a few overlays. */
     private final Identifier[] overlayTextures = new Identifier[8];
     private final int[] overlayTints = new int[8];
-    /** {@link #overlayLiesOnBase} by {@link OverlayComposite#pairKey}; cleared with the materials. */
-    private final LongObjectMap<Boolean> overlayCoverage = new LongObjectMap<>();
-    private RemixVertexConsumerProvider.CapturedLayer compositeBody;
-    private Identifier compositeTexture;
+    /** {@link #overlayCoverage} by {@link OverlayComposite#pairKey}; cleared with the materials. */
+    private final LongObjectMap<Integer> overlayCoverage = new LongObjectMap<>();
+    /** The layers drawn with a composite texture, the body first when it has one, and theirs. */
+    private final RemixVertexConsumerProvider.CapturedLayer[] compositeBases =
+            new RemixVertexConsumerProvider.CapturedLayer[8];
+    private final Identifier[] compositeTextures = new Identifier[8];
+    private int compositeCount;
+    /** The layers {@link #collectDecalLayers} painted into a dyed piece's composite. */
+    private long piecePaintedLayers;
 
     private void collectCanvasBases(RemixEntityPass.EntityCaptureResult result) {
         canvasReader.beginEntity(result.boneData());
@@ -1716,6 +1767,10 @@ public class RemixEntitySubmitter {
         if (needsVertexColorBlend(textureId)) {
             if (!cuboid || role == PatternCanvasRole.PATTERN) return BANNER_PATTERN_BLEND;
             if (role == PatternCanvasRole.BASE) return internedTintBlend(role, tintColor);
+        }
+        if (cuboid && OverlayComposite.bakesTint(textureId)) {
+            // The piece's dye is in the composite's texels; its alpha still fades it.
+            tintColor |= 0x00FFFFFF;
         }
         if (!cuboid || tintColor == 0xFFFFFFFF) {
             // Without an extension the runtime never reads vertex colour, and
@@ -2424,6 +2479,7 @@ public class RemixEntitySubmitter {
         }
         OverlayComposite.Spec composite = OverlayComposite.spec(textureId);
         if (composite != null) {
+            OverlayComposite.tint(pixels, composite.baseTint());
             for (int i = 0; i < composite.overlays().length; i++) {
                 Optional<Resource> overlay = rm.getResource(composite.overlays()[i]);
                 if (overlay.isEmpty()) continue;

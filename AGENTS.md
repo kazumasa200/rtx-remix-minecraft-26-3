@@ -821,9 +821,11 @@ as dyed leather's undyed overlay, whose base takes its dye part by part, and an
 armour trim, which repeats its piece's geometry from a paletted atlas, draw as
 no-offset decals instead (`SurfaceMode.DECAL`, `decalSurfaceMode`), as a map's
 decorations do. A repeating layer becomes a decal only where its texels all lie
-on its base's (`overlayLiesOnBase`): a horse's leather armour fills the holes of
-its dyed layer with its straps, which as a decal had no surface under them, so it
-stays a shell, and the dyed layer still shows black there. A vertex written without a
+on its base's (`overlayCoverage`). A horse's leather armour fills the holes of
+its dyed layer with its straps, which as a decal had no surface under them, so
+they are painted into the dyed layer's texture with its dye baked in
+(`OverlayComposite.texture` with a base tint), and the layer draws white; that
+takes a layer of cuboids with one dye. A vertex written without a
 pose is one its writer transformed: it sits under the capture's root, the
 first-person pass gives it an identity bone so the view correction reaches it
 (`EntityRenderContext.boneUnposedVertices`), a layer grows from 4096 vertices to

@@ -55,6 +55,23 @@ class OverlayCompositeTest {
     }
 
     @Test
+    void aDyedPieceCarriesItsExactDyeInItsComposite() {
+        Identifier[] overlays = {BADGE};
+        Identifier plain = OverlayComposite.texture(BODY, overlays, new int[] {-1}, 1);
+        Identifier red = OverlayComposite.texture(BODY, 0xFFB02E26, overlays, new int[] {-1}, 1);
+        assertEquals(plain, OverlayComposite.texture(BODY, -1, overlays, new int[] {-1}, 1));
+        assertNotEquals(plain, red);
+        assertNotEquals(red, OverlayComposite.texture(BODY, 0xFFB02E27, overlays, new int[] {-1}, 1));
+        assertFalse(OverlayComposite.bakesTint(plain));
+        assertTrue(OverlayComposite.bakesTint(red));
+        assertEquals(0xFFB02E26, OverlayComposite.spec(red).baseTint());
+
+        byte[] texel = {(byte) 200, 100, 50, 7};
+        OverlayComposite.tint(texel, 0xFF808080);
+        assertArrayEquals(new byte[] {100, 50, 25, 7}, texel);
+    }
+
+    @Test
     void quantizingKeepsWhiteWhiteAndBlackBlack() {
         assertEquals(0xFFFFFF, OverlayComposite.quantizeTint(-1));
         assertEquals(0x000000, OverlayComposite.quantizeTint(0xFF000000));

@@ -29,9 +29,13 @@ final class OverlayComposite {
     private static final String PATH_PREFIX = "overlay_composites/";
     /** Vanilla's entity-cutout cut: an overlay texel below this alpha is discarded. */
     private static final int VANILLA_ALPHA_CUTOUT = 26;
+    private static final int WHITE = 0xFFFFFFFF;
 
-    /** One composite: the body texture and its overlays, with their tints, in paint order. */
-    record Spec(Identifier base, Identifier[] overlays, int[] tints) { }
+    /**
+     * One composite: the body texture, the tint baked into it (white for none), and its
+     * overlays, with their tints, in paint order.
+     */
+    record Spec(Identifier base, int baseTint, Identifier[] overlays, int[] tints) { }
 
     private static final LongObjectMap<Identifier> ID_BY_KEY = new LongObjectMap<>();
     private static final Map<Identifier, Spec> SPEC_BY_ID = new HashMap<>();
@@ -43,7 +47,21 @@ final class OverlayComposite {
      * it; allocates only on the first sight of a combination.
      */
     static Identifier texture(Identifier base, Identifier[] overlays, int[] tints, int count) {
+        return texture(base, WHITE, overlays, tints, count);
+    }
+
+    /**
+     * As {@link #texture(Identifier, Identifier[], int[], int)}, with {@code baseTint}'s colour
+     * multiplied into the body's texels before the overlays are painted: a dyed piece whose
+     * dye lives in its instance, drawn white with the composite ({@link #bakesTint}), so the
+     * dye stays off the undyed overlays. The tint is kept exact, since a quantized dye shows.
+     */
+    static Identifier texture(Identifier base, int baseTint, Identifier[] overlays, int[] tints, int count) {
+        int baked = baseTint | 0xFF000000;
         long key = mix(base.hashCode());
+        if (baked != WHITE) {
+            key = mix(key ^ ((long) baked << 32));
+        }
         for (int i = 0; i < count; i++) {
             key = mix(key ^ overlays[i].hashCode());
             key = mix(key ^ quantizeTint(tints[i]));
@@ -56,7 +74,7 @@ final class OverlayComposite {
             for (int i = 0; i < count; i++) {
                 quantized[i] = quantizeTint(tints[i]);
             }
-            SPEC_BY_ID.put(id, new Spec(base, Arrays.copyOf(overlays, count), quantized));
+            SPEC_BY_ID.put(id, new Spec(base, baked, Arrays.copyOf(overlays, count), quantized));
             ID_BY_KEY.put(key, id);
         }
         return id;
@@ -65,6 +83,25 @@ final class OverlayComposite {
     /** The composite {@code textureId} names, or null when it is not one. */
     static Spec spec(Identifier textureId) {
         return SPEC_BY_ID.get(textureId);
+    }
+
+    /** Whether the composite {@code textureId} names carries its body's tint in its texels. */
+    static boolean bakesTint(Identifier textureId) {
+        Spec spec = SPEC_BY_ID.get(textureId);
+        return spec != null && spec.baseTint() != WHITE;
+    }
+
+    /** Multiplies every RGBA texel's colour by {@code tint}'s, its alpha left alone. */
+    static void tint(byte[] pixels, int tint) {
+        if ((tint | 0xFF000000) == WHITE) return;
+        float r = ((tint >> 16) & 0xFF) / 255f;
+        float g = ((tint >> 8) & 0xFF) / 255f;
+        float b = (tint & 0xFF) / 255f;
+        for (int i = 0; i + 3 < pixels.length; i += 4) {
+            pixels[i] = (byte) Math.round((pixels[i] & 0xFF) * r);
+            pixels[i + 1] = (byte) Math.round((pixels[i + 1] & 0xFF) * g);
+            pixels[i + 2] = (byte) Math.round((pixels[i + 2] & 0xFF) * b);
+        }
     }
 
     /** The body texture {@code textureId} is derived from, or {@code textureId} itself. */
