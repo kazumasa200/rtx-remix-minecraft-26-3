@@ -188,8 +188,13 @@ returns, and lays it over the image after the lens and weather. Vanilla's block
 outline is cancelled while RTX is on, since Remix draws its own. A frame that fails
 before its Submit composites nothing (`renderAndSubmitFrame` returns false): the
 shared image still holds the composite the last present copied into it, and laying
-that over the frame again turned it upside down under the new HUD every frame. Each
-step that continues past a failure logs it once per episode (`FailureLogThrottle`).
+that over the frame again turned it upside down under the new HUD every frame. A
+submit the runtime completes without a new picture, as while shaders compile, leaves
+that composite too; `gl/CompositeHold` tells it by a sixteen-pixel stamp on two rows
+while armed (after a join and whenever a screen opens) and shows the private copy of
+the last finished world instead, which `TextureOverlay.keepFinishedWorld` takes from
+the main target once the lens and the weather have drawn, about 26 µs a frame at 4K.
+Each step that continues past a failure logs it once per episode (`FailureLogThrottle`).
 Thread-safe stores wrap Remix-side meshes, instances, textures, materials, and
 lights over raw `long` handles from the JNI wrapper. `JoinBurstHold` keeps
 vanilla's terrain-download screen up for a bounded wait for stable frames after

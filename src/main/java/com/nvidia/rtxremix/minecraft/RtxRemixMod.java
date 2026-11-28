@@ -36,6 +36,7 @@ import com.nvidia.rtxremix.minecraft.light.BlockLightRuleManager;
 import com.nvidia.rtxremix.minecraft.input.RemixMouseAccess;
 import com.nvidia.rtxremix.minecraft.input.RemixKeyboardAccess;
 import com.nvidia.rtxremix.minecraft.input.RemixInputGate;
+import com.nvidia.rtxremix.minecraft.gl.CompositeHold;
 import com.nvidia.rtxremix.minecraft.gl.ModOverlayLayer;
 import com.nvidia.rtxremix.minecraft.gl.TextureOverlay;
 import com.nvidia.rtxremix.minecraft.entity.CopperBeaconBlockEntityRenderer;
@@ -668,7 +669,7 @@ public class RtxRemixMod implements ClientModInitializer {
                     // This frame presents whatever GL drew, as after a failure below.
                     return;
                 }
-                remixTexture = renderer.blitVkImageToGL();
+                remixTexture = renderer.blitVkImageToGL(Minecraft.getInstance().gui.screen() != null);
             } catch (RuntimeException e) {
                 // Compositing is skipped, so this frame presents whatever GL drew, which
                 // with RTX on holds neither terrain nor entities: both are captured for
@@ -682,12 +683,15 @@ public class RtxRemixMod implements ClientModInitializer {
             }
             mod.frameFailureLogged = false;
             if (remixTexture > 0 && mod.textureOverlay != null && isRtxEnabled()) {
-                mod.textureOverlay.render(remixTexture);
+                CompositeHold.Decision overlay = renderer.overlayDecision();
+                mod.textureOverlay.render(remixTexture, overlay);
                 RemixWeatherRenderer weather = renderer.getWeatherRenderer();
-                if (renderer.getOrthographicView().active()) {
-                    // The lens and the weather place the scene from the game's camera, and this
-                    // image was drawn from far behind it: their haze, clouds and rain would land
-                    // in the wrong places, so the view goes without them.
+                if (!overlay.sampleEffects() || renderer.getOrthographicView().active()) {
+                    // A frame Remix did not replace shows the kept finished world, the lens and
+                    // the weather already in it. An orthographic image was drawn from far behind
+                    // the game's camera, and the lens and the weather place the scene from that
+                    // camera: their haze, clouds and rain would land in the wrong places, so the
+                    // view goes without them.
                     renderer.getLensEffects().skip();
                     if (weather != null) {
                         weather.beginCapture();
@@ -706,6 +710,9 @@ public class RtxRemixMod implements ClientModInitializer {
                                     .vertexCount(weather.getLastQuadCount() * 4);
                         }
                     }
+                }
+                if (overlay.updateLastWorld()) {
+                    mod.textureOverlay.keepFinishedWorld();
                 }
                 mod.modOverlay.composite();
             }

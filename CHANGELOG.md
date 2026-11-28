@@ -22,6 +22,10 @@ also part of every mod file name.
   flares are left out while the view is warped, since they cannot follow it.
 - Looking through a mob in spectator, or through a freecam mod, keeps the world
   visible.
+- A frame the runtime finishes without a new picture, as it can while shaders
+  compile on a world's first load, shows the last finished picture, lens effects
+  and rain included, instead of the previous one turned upside down under the
+  hotbar and chat.
 
 ## 0.4.0-pre.11 - 2026-11-15
 
