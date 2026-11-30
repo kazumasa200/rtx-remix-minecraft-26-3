@@ -257,6 +257,9 @@ public class SkyRenderer {
         if (fixedRadiance == null) {
             renderAtmosphericSky(api, world, cameraPos, tickDelta);
         } else {
+            // A fixed sky has no clouds: the field the Overworld last handed the lens would
+            // otherwise stay above the Nether's roof (#43).
+            volumetricClouds.destroyAssets();
             renderFixedSky(api, fixedRadiance);
         }
     }

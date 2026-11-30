@@ -247,7 +247,9 @@ operations. Independent teardown steps report accumulated errors after release;
 callbacks remain allocated while live windows or classes can invoke them.
 
 **Sky.** `SkyRenderer` branches on the dimension's sky type: the End keeps a
-constant dark dome and a skyless dimension a black one with no sky ambient. In
+constant dark dome and a skyless dimension a black one with no sky ambient, and
+both withdraw the Unbound clouds, whose last field the lens otherwise went on
+drawing above the Nether's roof (#43). In
 the Overworld, `AtmosphericSkyGenerator` computes the atmosphere with compute
 shaders (`sky_atmosphere.comp`) into the texture of a Remix dome light, which
 primary rays that miss show as the visible sky: Rayleigh scattering, aerosols

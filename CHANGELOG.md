@@ -15,6 +15,8 @@ also part of every mod file name.
 
 - Distant Horizons: the distant beacon beams of a dimension no longer stay in
   view after moving to another dimension (#36)
+- The Unbound clouds no longer stay in the sky of the Nether and the End after
+  a visit to the Overworld (#43)
 
 ## 0.4.0-pre.12 - 2026-11-29
 
