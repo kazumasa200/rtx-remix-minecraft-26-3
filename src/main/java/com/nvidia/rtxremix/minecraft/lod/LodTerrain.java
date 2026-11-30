@@ -151,6 +151,7 @@ public final class LodTerrain {
     private final int cntInstallKb;
     private final int cntBuildQueue;
     private final int cntResidentMib;
+    private final int cntBoxGroups;
     /** Meshes handed to Remix this frame, and their bytes. */
     private int frameInstalls;
     private long frameInstallBytes;
@@ -202,6 +203,7 @@ public final class LodTerrain {
         cntInstallKb = timer.registerCounter("Lod.InstallKB");
         cntBuildQueue = timer.registerCounter("Lod.BuildQueue");
         cntResidentMib = timer.registerCounter("Lod.ResidentMiB");
+        cntBoxGroups = timer.registerCounter("Lod.BoxGroups");
         if (CAPTURE) {
             DistantHorizonsCompat.bindEvents();
             apiSections = null;
@@ -317,7 +319,9 @@ public final class LodTerrain {
         if (tiles != null) tiles.refresh(api);
         startBuilds(textures);
         boxes.update(api, textures != null ? glowMaterial(textures.terrainEmissionIntensity()) : null,
-                groundMaterial(), retirement, camera.x, camera.z, ClientViewDistance.chunks() * 16.0);
+                groundMaterial(), retirement, CAPTURE ? DistantHorizonsCompat.shownBoxRenderer() : null,
+                camera.x, camera.z, ClientViewDistance.chunks() * 16.0);
+        timer.count(cntBoxGroups, boxes.drawnGroups());
         retirement.drainFrame();
         timer.count(cntAwaited, awaited.size());
         timer.count(cntLingering, lingering.size());

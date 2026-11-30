@@ -12,9 +12,13 @@ import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeD
 import com.seibel.distanthorizons.api.methods.events.abstractEvents.DhApiBeforeRenderEvent;
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiCancelableEventParam;
 import com.seibel.distanthorizons.api.methods.events.sharedParameterObjects.DhApiRenderParam;
+import com.seibel.distanthorizons.api.interfaces.world.IDhApiLevelWrapper;
+import com.seibel.distanthorizons.api.interfaces.world.IDhApiWorldProxy;
+import com.nvidia.rtxremix.minecraft.lod.LodBoxes;
 import com.nvidia.rtxremix.minecraft.lod.LodTiles;
 import com.nvidia.rtxremix.minecraft.lod.dh.mixin.BlockTextureRegistryAccessor;
 import com.seibel.distanthorizons.core.dataObjects.render.textures.BlockTextureRegistry;
+import com.seibel.distanthorizons.core.render.renderer.RenderableBoxGroup;
 
 /**
  * The Distant Horizons API calls the LOD capture needs. Only ever loaded with
@@ -24,6 +28,8 @@ public final class DistantHorizonsCompat {
 
     /** Shown in Distant Horizons' menu beside the options this mod overrides. */
     private static final String OWNER = "RTX Remix";
+    /** The namespace Distant Horizons gives its own box groups. */
+    private static final String DH_NAMESPACE = "DistantHorizons";
 
     private static volatile boolean capturing;
     private static boolean eventsBound;
@@ -100,6 +106,34 @@ public final class DistantHorizonsCompat {
     /** Distant Horizons' LOD render radius in chunks, or 0 before it has started. */
     public static int lodRadiusChunks() {
         return DhPublicApi.lodRadiusChunks();
+    }
+
+    /** Whether a box group is Distant Horizons' own beacon beams. */
+    public static boolean isBeaconGroup(RenderableBoxGroup group) {
+        return DH_NAMESPACE.equals(group.resourceLocationNamespace) && "Beacons".equals(group.resourceLocationPath);
+    }
+
+    /** Whether a box group is Distant Horizons' own clouds, which Remix leaves out for its own. */
+    public static boolean isCloudGroup(RenderableBoxGroup group) {
+        return DH_NAMESPACE.equals(group.resourceLocationNamespace) && "Clouds".equals(group.resourceLocationPath);
+    }
+
+    /**
+     * Render thread. The box renderer of the level the player is in, the only one Distant Horizons
+     * draws: {@link LodBoxes#NO_RENDERER} while that level has none, null when it cannot be told.
+     */
+    public static Object shownBoxRenderer() {
+        IDhApiWorldProxy proxy = DhApi.Delayed.worldProxy;
+        if (proxy == null || !proxy.worldLoaded()) return LodBoxes.NO_RENDERER;
+        try {
+            // The client's level in any world, despite the name.
+            IDhApiLevelWrapper level = proxy.getSinglePlayerLevel();
+            if (level == null) return LodBoxes.NO_RENDERER;
+            Object renderer = level.getRenderRegister();
+            return renderer != null ? renderer : LodBoxes.NO_RENDERER;
+        } catch (IllegalStateException e) {
+            return null;
+        }
     }
 
     /** The LOD mod's block-face tiles. Its registry hands them out under its own lock. */

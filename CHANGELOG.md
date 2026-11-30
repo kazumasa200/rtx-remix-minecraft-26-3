@@ -11,6 +11,11 @@ also part of every mod file name.
 
 ## Unreleased
 
+### Fixed
+
+- Distant Horizons: the distant beacon beams of a dimension no longer stay in
+  view after moving to another dimension (#36)
+
 ## 0.4.0-pre.12 - 2026-11-29
 
 ### Added

@@ -534,9 +534,18 @@ light, liquids aside, is marked illuminated through its block-state event
 (`DistantHorizonsCompat`), bound before a world loads since the LOD mod caches a
 state's material.
 The boxes the LOD mod draws for itself or another mod through its API, its beacon
-beams past the render distance among them, are followed from each group's creation
-to its close (`RenderableBoxGroupMixin`), since its rendering is cancelled while
-Remix draws, and each group becomes one retained mesh (`LodBoxes`, #36): glowing
+beams past the render distance among them, are followed from each group's addition
+to one of the LOD mod's per-level renderers until it is removed, that renderer is
+cleared or closed, or the group closes (`GenericObjectRendererMixin`,
+`RenderableBoxGroupMixin`), since its rendering is cancelled while Remix draws,
+and are drawn only while their renderer is the one of the level the player is
+in, the only one the LOD mod draws (`DistantHorizonsCompat.shownBoxRenderer`).
+Leaving a dimension in single-player stops that level's renderer without closing
+it or its groups, and followed only to their close, the last dimension's beams
+stayed. Each start of a level's rendering makes a new beacon group and leaves the
+last one in the renderer, no longer updated, so a new one stands in for the old.
+`Lod.BoxGroups` in the performance report counts the groups drawn. Each
+group becomes one retained mesh (`LodBoxes`, #36): glowing
 boxes in the palette's emissive material at the terrain's emission, the rest in
 their colour. A group's mesh is built again when its boxes change. The beacon group
 keeps the LOD mod's cut to what lies past Minecraft's render distance, which it

@@ -5,6 +5,7 @@
 package com.nvidia.rtxremix.minecraft.lod.dh.mixin;
 
 import com.nvidia.rtxremix.minecraft.lod.LodBoxes;
+import com.nvidia.rtxremix.minecraft.lod.dh.DistantHorizonsCompat;
 import com.seibel.distanthorizons.api.enums.rendering.EDhApiBlockMaterial;
 import com.seibel.distanthorizons.api.objects.math.DhApiVec3d;
 import com.seibel.distanthorizons.api.objects.render.DhApiRenderableBox;
@@ -20,22 +21,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Hands Remix the boxes Distant Horizons draws for itself or another mod through its API, its
  * beacon beams past the render distance among them (#36). Its rendering is cancelled while Remix
- * draws the world, so a group is followed from its creation to its close rather than from its
- * draws. Its clouds are left out, since the mod draws its own, and its beacons are shown only past
+ * draws the world, so a group is followed from its addition to a renderer
+ * ({@link GenericObjectRendererMixin}) until it leaves one or closes, rather than from its draws.
+ * Its clouds are left out, since the mod draws its own, and its beacons are shown only past
  * Minecraft's terrain, as it shows them itself.
  */
 @Mixin(RenderableBoxGroup.class)
 abstract class RenderableBoxGroupMixin implements LodBoxes.Source {
 
-    private static final String DH = "DistantHorizons";
-
     @Shadow @Final private List<DhApiRenderableBox> boxList;
     @Shadow @Final private DhApiVec3d originBlockPos;
-
-    @Inject(method = "<init>", at = @At("TAIL"))
-    private void rtxremix$opened(CallbackInfo ci) {
-        LodBoxes.opened(this);
-    }
 
     @Inject(method = "close", at = @At("HEAD"))
     private void rtxremix$closed(CallbackInfo ci) {
@@ -50,14 +45,12 @@ abstract class RenderableBoxGroupMixin implements LodBoxes.Source {
     @Override
     public boolean rtxremix$drawn() {
         RenderableBoxGroup group = self();
-        return group.active && !(DH.equals(group.resourceLocationNamespace)
-                && "Clouds".equals(group.resourceLocationPath));
+        return group.active && !DistantHorizonsCompat.isCloudGroup(group);
     }
 
     @Override
     public boolean rtxremix$beyondTerrainOnly() {
-        RenderableBoxGroup group = self();
-        return DH.equals(group.resourceLocationNamespace) && "Beacons".equals(group.resourceLocationPath);
+        return DistantHorizonsCompat.isBeaconGroup(self());
     }
 
     @Override

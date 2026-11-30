@@ -9,6 +9,7 @@
         "BlockTextureRegistryMixin",
         "CameraZoomMixin",
         "ClientApiFadeMixin",
+        "GenericObjectRendererMixin",
         "LodBufferContainerMixin",
         "LodRenderSectionMixin",
         "MinecraftClientWrapperMixin",
