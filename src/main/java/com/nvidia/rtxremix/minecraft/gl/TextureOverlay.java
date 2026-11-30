@@ -216,7 +216,7 @@ public class TextureOverlay {
 
     private void deleteLastWorldTexture() {
         if (lastWorldTex != 0) {
-            GL45C.glDeleteTextures(lastWorldTex);
+            GlTextures.delete(lastWorldTex);
             lastWorldTex = 0;
         }
         lastWorldWidth = 0;

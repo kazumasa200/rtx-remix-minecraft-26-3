@@ -4,6 +4,7 @@
  */
 package com.nvidia.rtxremix.minecraft.sky;
 
+import com.nvidia.rtxremix.minecraft.gl.GlTextures;
 import com.nvidia.rtxremix.minecraft.light.LightManager;
 import com.nvidia.rtxremix.minecraft.light.LightManager.SkyLightState;
 import java.io.IOException;
@@ -789,7 +790,7 @@ final class AtmosphericSkyGenerator {
 
     private static void deleteTexture(int texture) {
         if (texture != 0) {
-            GL11.glDeleteTextures(texture);
+            GlTextures.delete(texture);
         }
     }
 

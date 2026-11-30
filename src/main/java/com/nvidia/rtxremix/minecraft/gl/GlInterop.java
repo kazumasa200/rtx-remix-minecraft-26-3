@@ -534,7 +534,7 @@ public final class GlInterop {
                 destinationFbo = 0;
             }
             if (texture != 0) {
-                glDeleteTextures(texture);
+                GlTextures.delete(texture);
                 texture = 0;
             }
             if (memoryObject != 0) {

@@ -4,6 +4,7 @@
  */
 package com.nvidia.rtxremix.minecraft.lens;
 
+import com.nvidia.rtxremix.minecraft.gl.GlTextures;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
@@ -3116,7 +3117,7 @@ public final class LensEffects {
     private void settleHaze(int depthTexture) {
         if (hazeAmount[0] == 0 || hazeWidth != screenWidth || hazeHeight != screenHeight) {
             if (hazeAmount[0] != 0) {
-                GL45C.glDeleteTextures(hazeAmount);
+                GlTextures.delete(hazeAmount);
             }
             for (int i = 0; i < 2; i++) {
                 hazeAmount[i] = GL45C.glCreateTextures(GL45C.GL_TEXTURE_2D);
@@ -3326,8 +3327,8 @@ public final class LensEffects {
             glintBlendProgram = null;
         }
         if (glintTexture != 0) {
-            GL45C.glDeleteTextures(glintTexture);
-            GL45C.glDeleteTextures(streakTexture);
+            GlTextures.delete(glintTexture);
+            GlTextures.delete(streakTexture);
             glintTexture = streakTexture = glintWidth = glintHeight = 0;
         }
         if (glowProgram != null) {
@@ -3335,7 +3336,7 @@ public final class LensEffects {
             glowProgram = null;
         }
         if (glowTexture != 0) {
-            GL45C.glDeleteTextures(glowTexture);
+            GlTextures.delete(glowTexture);
             GL45C.glDeleteFramebuffers(glowFramebuffer);
             glowTexture = glowFramebuffer = glowWidth = glowHeight = 0;
         }
@@ -3355,16 +3356,16 @@ public final class LensEffects {
         }
         if (sampleFramebuffer != 0) {
             GL45C.glDeleteFramebuffers(sampleFramebuffer);
-            GL45C.glDeleteTextures(sampleScene);
-            GL45C.glDeleteTextures(sampleClouds);
-            GL45C.glDeleteTextures(sampleSky);
+            GlTextures.delete(sampleScene);
+            GlTextures.delete(sampleClouds);
+            GlTextures.delete(sampleSky);
             sampleFramebuffer = sampleScene = sampleClouds = sampleSky = 0;
         }
         if (horizonRaw != 0) {
-            GL45C.glDeleteTextures(horizonRaw);
-            GL45C.glDeleteTextures(horizonFilled);
-            GL45C.glDeleteTextures(horizonSmooth);
-            GL45C.glDeleteTextures(skyBands);
+            GlTextures.delete(horizonRaw);
+            GlTextures.delete(horizonFilled);
+            GlTextures.delete(horizonSmooth);
+            GlTextures.delete(skyBands);
             horizonRaw = horizonFilled[0] = horizonFilled[1] = horizonSmooth = skyBands[0] = skyBands[1] = 0;
         }
         if (compositeProgram != null) {
@@ -3380,11 +3381,11 @@ public final class LensEffects {
             causticFoldProgram = null;
         }
         if (causticMaps != 0) {
-            GL45C.glDeleteTextures(causticSlopes);
-            GL45C.glDeleteTextures(causticTrace);
-            GL45C.glDeleteTextures(causticLayerViews);
+            GlTextures.delete(causticSlopes);
+            GlTextures.delete(causticTrace);
+            GlTextures.delete(causticLayerViews);
             java.util.Arrays.fill(causticLayerViews, 0);
-            GL45C.glDeleteTextures(causticMaps);
+            GlTextures.delete(causticMaps);
             causticSlopes = causticTrace = causticMaps = 0;
         }
         if (cloudMarchProgram != null) {
@@ -3392,18 +3393,18 @@ public final class LensEffects {
             cloudMarchProgram = null;
             cloudCalibrationProgram.delete();
             cloudCalibrationProgram = null;
-            GL45C.glDeleteTextures(calibration);
+            GlTextures.delete(calibration);
             calibration[0] = calibration[1] = 0;
             calibrationResolveProgram.delete();
             calibrationResolveProgram = null;
-            GL45C.glDeleteTextures(resolvedCalibration);
+            GlTextures.delete(resolvedCalibration);
             resolvedCalibration = 0;
         }
         if (cloudTexture != 0) {
-            GL45C.glDeleteTextures(cloudTexture);
-            GL45C.glDeleteTextures(cloudDistanceTexture);
-            GL45C.glDeleteTextures(cloudHistory);
-            GL45C.glDeleteTextures(historyDistance);
+            GlTextures.delete(cloudTexture);
+            GlTextures.delete(cloudDistanceTexture);
+            GlTextures.delete(cloudHistory);
+            GlTextures.delete(historyDistance);
             GL45C.glDeleteFramebuffers(cloudFramebuffer);
             GL45C.glDeleteFramebuffers(temporalFramebuffer);
             cloudTexture = cloudDistanceTexture = cloudFramebuffer = temporalFramebuffer = cloudWidth = cloudHeight = 0;
@@ -3421,16 +3422,16 @@ public final class LensEffects {
         if (sunLightProgram != null) {
             sunLightProgram.delete();
             sunLightProgram = null;
-            GL45C.glDeleteTextures(sunLight);
+            GlTextures.delete(sunLight);
             sunLight[0] = sunLight[1] = 0;
             sunLightValid = false;
             sourceLightProgram.delete();
             sourceLightProgram = null;
-            GL45C.glDeleteTextures(sourceLights);
+            GlTextures.delete(sourceLights);
             sourceLights = 0;
         }
         if (hazeAmount[0] != 0) {
-            GL45C.glDeleteTextures(hazeAmount);
+            GlTextures.delete(hazeAmount);
             hazeAmount[0] = hazeAmount[1] = hazeWidth = hazeHeight = 0;
             hazeValid = false;
         }
@@ -3438,7 +3439,7 @@ public final class LensEffects {
         glassVolume.delete();
         if (vertexArray != 0) GL45C.glDeleteVertexArrays(vertexArray);
         if (framebuffer != 0) GL45C.glDeleteFramebuffers(framebuffer);
-        if (brightTexture != 0) GL45C.glDeleteTextures(brightTexture);
+        if (brightTexture != 0) GlTextures.delete(brightTexture);
         if (sceneSampler != 0) GL45C.glDeleteSamplers(sceneSampler);
         if (depthSampler != 0) GL45C.glDeleteSamplers(depthSampler);
         if (brightSampler != 0) GL45C.glDeleteSamplers(brightSampler);
@@ -3551,7 +3552,7 @@ public final class LensEffects {
             return;
         }
         if (brightTexture != 0) {
-            GL45C.glDeleteTextures(brightTexture);
+            GlTextures.delete(brightTexture);
         }
         int levels = 32 - Integer.numberOfLeadingZeros(Math.max(width, height));
         brightTexture = GL45C.glCreateTextures(GL45C.GL_TEXTURE_2D);
@@ -3565,8 +3566,8 @@ public final class LensEffects {
             return;
         }
         if (glintTexture != 0) {
-            GL45C.glDeleteTextures(glintTexture);
-            GL45C.glDeleteTextures(streakTexture);
+            GlTextures.delete(glintTexture);
+            GlTextures.delete(streakTexture);
         }
         glintTexture = GL45C.glCreateTextures(GL45C.GL_TEXTURE_2D);
         int levels = Math.min(4, 32 - Integer.numberOfLeadingZeros(Math.max(width, height)));
@@ -3582,7 +3583,7 @@ public final class LensEffects {
             return;
         }
         if (glowTexture != 0) {
-            GL45C.glDeleteTextures(glowTexture);
+            GlTextures.delete(glowTexture);
         }
         glowTexture = GL45C.glCreateTextures(GL45C.GL_TEXTURE_2D_ARRAY);
         int levels = Math.min(4, 32 - Integer.numberOfLeadingZeros(Math.max(width, height)));
@@ -3606,10 +3607,10 @@ public final class LensEffects {
             return;
         }
         if (cloudTexture != 0) {
-            GL45C.glDeleteTextures(cloudTexture);
-            GL45C.glDeleteTextures(cloudDistanceTexture);
-            GL45C.glDeleteTextures(cloudHistory);
-            GL45C.glDeleteTextures(historyDistance);
+            GlTextures.delete(cloudTexture);
+            GlTextures.delete(cloudDistanceTexture);
+            GlTextures.delete(cloudHistory);
+            GlTextures.delete(historyDistance);
         }
         if (cloudFramebuffer == 0) {
             cloudFramebuffer = GL45C.glCreateFramebuffers();

@@ -4,6 +4,7 @@
  */
 package com.nvidia.rtxremix.minecraft.lens;
 
+import com.nvidia.rtxremix.minecraft.gl.GlTextures;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
@@ -119,7 +120,7 @@ final class WaterColumns {
 
     void delete() {
         if (texture != 0) {
-            GL45C.glDeleteTextures(texture);
+            GlTextures.delete(texture);
             GL45C.glDeleteBuffers(buffer);
             texture = 0;
             buffer = 0;

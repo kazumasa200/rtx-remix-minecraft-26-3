@@ -146,7 +146,7 @@ public final class ModOverlayLayer {
         RenderTarget main = client.gameRenderer.mainRenderTarget();
         if (!(main.getColorTexture() instanceof GlTexture color)) return;
         if (layerTexture == 0 || main.width != layerWidth || main.height != layerHeight) {
-            if (layerTexture != 0) GL45C.glDeleteTextures(layerTexture);
+            if (layerTexture != 0) GlTextures.delete(layerTexture);
             if (layerFramebuffer == 0) layerFramebuffer = GL45C.glCreateFramebuffers();
             layerTexture = GL45C.glCreateTextures(GL45C.GL_TEXTURE_2D);
             GL45C.glTextureStorage2D(layerTexture, 1, GL45C.GL_RGBA8, main.width, main.height);
@@ -271,7 +271,7 @@ public final class ModOverlayLayer {
         if (depthFramebuffer != 0) GL45C.glDeleteFramebuffers(depthFramebuffer);
         if (mainFramebuffer != 0) GL45C.glDeleteFramebuffers(mainFramebuffer);
         if (layerFramebuffer != 0) GL45C.glDeleteFramebuffers(layerFramebuffer);
-        if (layerTexture != 0) GL45C.glDeleteTextures(layerTexture);
+        if (layerTexture != 0) GlTextures.delete(layerTexture);
         depthProgram = compositeProgram = vertexArray = sampler = 0;
         depthFramebuffer = mainFramebuffer = layerFramebuffer = layerTexture = 0;
         prepared = captured = false;

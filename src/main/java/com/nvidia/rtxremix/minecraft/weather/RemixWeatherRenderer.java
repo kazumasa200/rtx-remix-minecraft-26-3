@@ -4,6 +4,7 @@
  */
 package com.nvidia.rtxremix.minecraft.weather;
 
+import com.nvidia.rtxremix.minecraft.gl.GlTextures;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.renderpearl.api.textures.GpuTexture;
@@ -436,7 +437,7 @@ public final class RemixWeatherRenderer {
     private void copyBackground(int width, int height) {
         if (backgroundTexture == 0 || width != backgroundWidth || height != backgroundHeight) {
             if (backgroundTexture != 0) {
-                GL45C.glDeleteTextures(backgroundTexture);
+                GlTextures.delete(backgroundTexture);
             }
             if (backgroundFramebuffer == 0) {
                 backgroundFramebuffer = GL45C.glCreateFramebuffers();
@@ -474,7 +475,7 @@ public final class RemixWeatherRenderer {
         if (indexBuffer != 0) GL45C.glDeleteBuffers(indexBuffer);
         if (framebuffer != 0) GL45C.glDeleteFramebuffers(framebuffer);
         if (backgroundFramebuffer != 0) GL45C.glDeleteFramebuffers(backgroundFramebuffer);
-        if (backgroundTexture != 0) GL45C.glDeleteTextures(backgroundTexture);
+        if (backgroundTexture != 0) GlTextures.delete(backgroundTexture);
         backgroundFramebuffer = backgroundTexture = backgroundWidth = backgroundHeight = 0;
         if (weatherSampler != 0) GL45C.glDeleteSamplers(weatherSampler);
         if (colorSampler != 0) GL45C.glDeleteSamplers(colorSampler);

@@ -980,6 +980,12 @@ diluting the sampler's candidate pool.
   needs replaying, but a half-skipped pass leaves uniforms and samplers half set
   (`ChunkSectionsToRenderMixin`, `WorldRendererMixin`). Raw GL calls outside
   renderpearl save and restore what they change.
+- Every texture the mod deletes goes through `GlTextures.delete`, which deletes it
+  through `GlStateManager`: renderpearl skips a bind of the name it remembers on a
+  unit and forgets a name only in its own delete, and GL hands freed names out
+  again, so after a raw delete a recreated texture was never bound. A resize
+  recreates the shared Remix images under their old names, and the lens lost its
+  clouds, haze and cloud shadows until a restart (#44, `TextureDeletionBoundaryTest`).
 - Never cancel `LevelRenderer.render()` or `LevelExtractor.extract()`. Remix is
   hosted inside vanilla's frame and captures entities and block entities at
   their submit points; skip submits, never extraction. See

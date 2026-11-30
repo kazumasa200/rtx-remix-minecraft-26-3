@@ -17,6 +17,9 @@ also part of every mod file name.
   view after moving to another dimension (#36)
 - The Unbound clouds no longer stay in the sky of the Nether and the End after
   a visit to the Overworld (#43)
+- Resizing the window, or switching between fullscreen and a window, no longer
+  takes away the Unbound clouds, the haze over distant land and the clouds'
+  shadows until the game restarts (#44)
 
 ## 0.4.0-pre.12 - 2026-11-29
 

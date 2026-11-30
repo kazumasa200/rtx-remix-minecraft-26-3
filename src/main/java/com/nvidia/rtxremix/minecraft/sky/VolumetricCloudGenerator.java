@@ -4,6 +4,7 @@
  */
 package com.nvidia.rtxremix.minecraft.sky;
 
+import com.nvidia.rtxremix.minecraft.gl.GlTextures;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
@@ -273,11 +274,11 @@ final class VolumetricCloudGenerator {
         }
         for (int texture : new int[] {noiseTexture, historyTexture, outputTexture, cirrusTexture}) {
             if (texture != 0) {
-                GL11.glDeleteTextures(texture);
+                GlTextures.delete(texture);
             }
         }
         noiseTexture = historyTexture = outputTexture = cirrusTexture = 0;
-        GL11.glDeleteTextures(shownTextures);
+        GlTextures.delete(shownTextures);
         Arrays.fill(shownTextures, 0);
         if (parameterBuffer != 0) {
             GL15.glDeleteBuffers(parameterBuffer);

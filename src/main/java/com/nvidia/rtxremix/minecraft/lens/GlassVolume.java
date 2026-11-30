@@ -4,6 +4,7 @@
  */
 package com.nvidia.rtxremix.minecraft.lens;
 
+import com.nvidia.rtxremix.minecraft.gl.GlTextures;
 import com.nvidia.rtxremix.minecraft.texture.BlockTextureManager;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
@@ -139,7 +140,7 @@ final class GlassVolume {
 
     void delete() {
         if (texture != 0) {
-            GL45C.glDeleteTextures(texture);
+            GlTextures.delete(texture);
             GL45C.glDeleteBuffers(buffer);
             texture = 0;
             buffer = 0;
