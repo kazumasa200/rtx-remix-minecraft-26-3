@@ -20,6 +20,9 @@ also part of every mod file name.
 - Resizing the window, or switching between fullscreen and a window, no longer
   takes away the Unbound clouds, the haze over distant land and the clouds'
   shadows until the game restarts (#44)
+- With the Unbound clouds, the edges of trees and hills against the sky no
+  longer flicker with white specks, most visibly under an overcast with DLSS set
+  toward performance (#42)
 
 ## 0.4.0-pre.12 - 2026-11-29
 

@@ -673,7 +673,16 @@ darkening it drew a flickering blue line along ridges), and the shadow itself,
 taken at a distance from the camera settled over frames: the jitter moves
 distant land seen at a grazing angle by tens of blocks, and its shadow came and
 went; settled along the view axis, the distance changed as the camera turned
-and the shadow was taken short of the land or past it. Haze fades
+and the shadow was taken short of the land or past it. Beside a silhouette each
+frame adds to that share not the depth's all or none but the share the
+antialiased image shows (`skyFromImage`): the pixel's colour placed between the
+land and the sky around it. The share settled from the depth alone still wobbled
+by a tenth there; read from each frame's image alone, it took up the flicker of
+a thin flower, which the upscaler redraws every frame. The clouds in front of
+the land and their shadow are laid on the land's share of such a pixel whatever
+this frame's depth says of it, the shadow as deep as on the land around
+(`shadeBesideLand`); laid on only in the frames the depth read land, they
+flickered as white specks along treetops against an overcast (#42). Haze fades
 land toward the sky the image
 shows at the land's own height, kept per band of elevation, times how each
 screen column's sky differs from its band where the column was read. A band's

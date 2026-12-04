@@ -684,6 +684,7 @@ public final class LensEffects {
             """ + CloudField.defines() + DEPTH_SAMPLING + VIEW_RAY + LAND_DISTANCE + HAZE_DENSITY + COLOUR_SPACE
             + CLOUD_FIELD + """
             uniform sampler2D HazePrevious;
+            uniform sampler2D SceneColor;
             uniform float Clouds;
             uniform float CloudShadow;
             uniform vec2 ViewportSize;
@@ -712,10 +713,61 @@ public final class LensEffects {
                 return shadowTransmittance(vec3(CameraXZ.x, CameraHeight, CameraXZ.y) + normalize(ray) * along);
             }
 
+            vec3 imageAt(vec2 uv) {
+                return srgbToLinear(texture(SceneColor, vec2(uv.x, 1.0 - uv.y)).rgb);
+            }
+
+            // How much of a pixel beside the land shows sky, from the antialiased image, which
+            // holds still where the jittered depth flips between the land and the sky: the
+            // pixel's colour placed between the sky and the land around it, the pixels the history
+            // settled as all the one or all the other. Where those read alike, or either is
+            // missing, as beside a pole, this frame's depth stands.
+            float skyFromImage(vec2 uv, vec2 previousUv, float depthSky) {
+                vec2 texel = 1.0 / ViewportSize;
+                vec3 skySum = vec3(0.0);
+                vec3 landSum = vec3(0.0);
+                float skyCount = 0.0;
+                float landCount = 0.0;
+                for (int y = -3; y <= 3; y++) {
+                    for (int x = -3; x <= 3; x++) {
+                        vec2 offset = vec2(x, y) * texel;
+                        float settled = texture(HazePrevious, previousUv + offset).g;
+                        // Weighed in rather than cut at a threshold, so a neighbour whose own
+                        // share wobbles does not step the sky or land it stands for.
+                        float asSky = smoothstep(0.9, 1.0, settled);
+                        float asLand = 1.0 - smoothstep(0.0, 0.1, settled);
+                        if (asSky + asLand > 0.0) {
+                            vec3 seen = imageAt(uv + offset);
+                            skySum += seen * asSky;
+                            skyCount += asSky;
+                            landSum += seen * asLand;
+                            landCount += asLand;
+                        }
+                    }
+                }
+                if (landCount < 0.5 || skyCount < 0.5) {
+                    return depthSky;
+                }
+                vec3 land = landSum / landCount;
+                vec3 span = skySum / skyCount - land;
+                float contrast = dot(span, span);
+                if (contrast < 1.0e-4) {
+                    return depthSky;
+                }
+                float part = clamp(dot(imageAt(uv) - land, span) / contrast, 0.0, 1.0);
+                return mix(depthSky, part, smoothstep(1.0e-4, 4.0e-3, contrast));
+            }
+
             // Red: the haze's share. Green: the share of the pixel that shows sky, which the
             // jittered depth samples at a different point of the pixel each frame, so averaged
             // over frames it settles to how much of a pixel along a silhouette is sky, as the
-            // antialiased image shows it, instead of flipping between all and none. Blue: the
+            // antialiased image shows it, instead of flipping between all and none. Averaged so,
+            // it still wobbled by a tenth along a silhouette, and the clouds and their shadow,
+            // laid on the land's share of a pixel, flickered there: white specks along every
+            // treetop against an overcast. So beside a silhouette each frame adds the share the
+            // image shows (skyFromImage). Taken from each frame's image alone, it carried the
+            // flicker of a thin flower, which the upscaler redraws each frame, into the share,
+            // and the clouds and their shadow made it several times worse. Blue: the
             // light the clouds' shadow lets through. Distant land is seen at a grazing angle, where
             // the jitter moves the point a pixel shows by tens of blocks, so along a shadow's edge
             // the shadow came and went from frame to frame; it settles, and is taken at a distance
@@ -770,6 +822,9 @@ public final class LensEffects {
                     return;
                 }
                 vec4 history = texture(HazePrevious, previousUv);
+                if (skyLow < skyHigh) {
+                    sky = skyFromImage(uv, previousUv, sky);
+                }
                 // The jitter moves distant land's distance by a fifth or so, a silhouette's far
                 // more. Where it is the same land, the shade is taken at the settled distance,
                 // moved by as much as the camera's own motion brought the land nearer.
@@ -2086,8 +2141,11 @@ public final class LensEffects {
             // cloud the light it scatters, white, makes up much of what the sun's beam lost.
             const float SHADOW_NEUTRAL = 0.6;
 
-            vec3 cloudShadows(vec2 uv, vec3 colour, float axial) {
-                if (isSky(axial) || CloudShadow <= 0.0) {
+            // sky is the share of the pixel that shows sky and shade the light the clouds let
+            // through to its land, both settled over frames by the haze pass, which runs while
+            // the sky is in view; beside the land the shade is the land's around (shadeBesideLand).
+            vec3 cloudShadows(vec2 uv, vec3 colour, float axial, float sky, float shade) {
+                if (sky >= 1.0 || CloudShadow <= 0.0 || Submerged > 0.0 && isSky(axial)) {
                     return colour;
                 }
                 vec3 ray = viewRay(uv);
@@ -2095,16 +2153,14 @@ public final class LensEffects {
                 vec3 world = vec3(CameraXZ.x, CameraHeight, CameraXZ.y) + normalize(ray) * along;
                 vec3 direct = LightIrradiance * max(LightDirection.y, 0.0);
                 vec3 share = direct / max(direct + AmbientTop, vec3(1.0e-4));
-                // Settled over frames by the haze pass, which runs while the sky is in view.
-                float transmittance = Submerged > 0.0 ? shadowTransmittance(world)
-                    : texelFetch(HazeAmount, ivec2(gl_FragCoord.xy), 0).b;
+                float transmittance = Submerged > 0.0 ? shadowTransmittance(world) : shade;
                 vec3 darkening = min(vec3(0.95), 2.0 * CloudShadow * SHADOW_DEPTH_AT_DEFAULT * share
                     * (1.0 - transmittance));
                 darkening = mix(darkening, vec3(dot(darkening, vec3(0.2126, 0.7152, 0.0722))), SHADOW_NEUTRAL);
                 // Only the land's share of a pixel: a sky pixel beside the land takes the land's
                 // distance, and the sky darkened by the sunlight's share, which is warm, drew a
                 // flickering blue line along distant ridges.
-                darkening *= 1.0 - skyShareHere();
+                darkening *= 1.0 - sky;
                 // Nor a lamp's glow after sunset, which lies in front of the land: darkened with
                 // it, the outlines of distant buildings showed through a torch's glow. By day the
                 // glow is faint and the shadow is kept.
@@ -2129,12 +2185,33 @@ public final class LensEffects {
                 return smoothstep(0.75, 1.0, share);
             }
 
+            // The clouds' shade of the land around a pixel along a silhouette. The jittered depth
+            // put such a pixel on the land one frame and in the sky the next, and in the sky's
+            // frames the haze pass gave it no shade.
+            float shadeBesideLand(float own) {
+                ivec2 pixel = ivec2(gl_FragCoord.xy);
+                ivec2 last = textureSize(HazeAmount, 0) - 1;
+                float shadeSum = 0.0;
+                float landCount = 0.0;
+                for (int y = -3; y <= 3; y++) {
+                    for (int x = -3; x <= 3; x++) {
+                        vec4 settled = texelFetch(HazeAmount, clamp(pixel + ivec2(x, y), ivec2(0), last), 0);
+                        float asLand = 1.0 - smoothstep(0.0, 0.1, settled.g);
+                        shadeSum += settled.b * asLand;
+                        landCount += asLand;
+                    }
+                }
+                return landCount < 0.5 ? own : shadeSum / landCount;
+            }
+
             // Over open sky the marched clouds replace the dome's; beside the land the image
-            // keeps the dome's, with the clouds in front of the land drawn over it; between the
-            // two they blend.
-            vec3 clouds(vec2 uv, vec3 colour, float axial) {
-                vec3 nearLand = isSky(axial) ? colour : cloudsOverLand(uv, colour, axial);
-                float open = openSky();
+            // keeps the dome's, with the clouds in front of the land drawn over the land's share
+            // of the pixel, settled over frames, whatever this frame's depth says of the pixel
+            // itself; between the two they blend.
+            vec3 clouds(vec2 uv, vec3 colour, float axial, float share, float open, float sky) {
+                vec3 nearLand = share > 0.0 && open < 1.0
+                    ? mix(cloudsOverLand(uv, colour, isSky(axial) ? Far : axial), colour, sky)
+                    : isSky(axial) ? colour : cloudsOverLand(uv, colour, axial);
                 vec3 drawn = open > 0.0 ? mix(nearLand, cloudsOverSky(uv, colour), open) : nearLand;
                 // A lamp's flame and glow lie in front of every cloud but carry the depth of what
                 // lies behind, so around a lamp the clouds only brighten: drawn over, the flame of
@@ -2350,8 +2427,22 @@ public final class LensEffects {
                 vec2 uv = gl_FragCoord.xy / ViewportSize;
                 vec3 colour = DepthOfField > 0.0 ? depthOfField(uv) : scene(uv);
                 float axial = Clouds > 0.0 || Haze > 0.0 || Caustics > 0.0 ? landDistance(uv) : 0.0;
+                float share = 0.0;
+                float open = 0.0;
+                float sky = 0.0;
                 if (Clouds > 0.0) {
-                    colour = cloudShadows(uv, colour, axial);
+                    vec4 settled = texelFetch(HazeAmount, ivec2(gl_FragCoord.xy), 0);
+                    share = settled.g;
+                    sky = share;
+                    float shade = settled.b;
+                    // openSky is 0 wherever the share is.
+                    open = share > 0.0 ? openSky() : 0.0;
+                    if (share > 0.0 && open < 1.0) {
+                        shade = shadeBesideLand(shade);
+                    } else if (isSky(axial)) {
+                        sky = 1.0;
+                    }
+                    colour = cloudShadows(uv, colour, axial, sky, shade);
                 }
                 if (Caustics > 0.0) {
                     colour = caustics(uv, colour, axial);
@@ -2366,7 +2457,7 @@ public final class LensEffects {
                         colour = mix(colour, deepenSky(uv, colour), skyShare);
                     }
                     if (Clouds > 0.0) {
-                        colour = clouds(uv, colour, axial);
+                        colour = clouds(uv, colour, axial, share, open, sky);
                     }
                 }
                 if (Flare > 0.0) {
