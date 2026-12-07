@@ -74,10 +74,15 @@ packaged contents must agree with `NativeExtractor`. See
 for the staging inventory.
 
 Distant Horizons is an optional compile-only dependency (Modrinth Maven, never
-shipped). Its mixins live in a separate `rtx-remix-renderer.distanthorizons.mixins.json`
-that applies only to Distant Horizons 3.3.4 (`lod/dh/`, `DistantHorizonsMixinPlugin`):
-they reach into its renderer's internals, so on any other release the plugin warns
-and neither the mixins nor the LOD terrain capture run. Such a release whose public
+shipped), compiled against 3.4.0. From 3.4.0 its renderer is captured through its
+public render-definition API (`lod/dh/RemixRenderDefinition`, see LOD terrain below),
+which names nothing of its internals, so a later release with that API still loads.
+`DistantHorizonsMixinPlugin` tells the releases apart by version and applies the two
+hooks into its internals that the API has no switch for
+(`rtx-remix-renderer.distanthorizons.mixins.json`): the zoom hold (`CameraZoomMixin`)
+only on 3.4.0, since a mixin that no longer fits stops the game while it loads, and
+the hook that keeps Minecraft's cloud setting (`MinecraftClientWrapperMixin`) on every
+release, named by string with `require = 0`. A release before 3.4.0 whose public
 API has the major version this mod compiles against (`DhPublicApi.API_MAJOR`) gets
 LOD sections this mod builds itself from that API (`LodApiSections`, below);
 `DhApiTerrain` and `DhPublicApi` name nothing of its internals. `DistantHorizonsRasterHold`
@@ -460,9 +465,19 @@ capture buffers. Raster draws and translucent sorting are skipped only while
 Remix capture is active. Animation forwarding remains independent of raster
 visibility so retained geometry can animate in reflections and shadows.
 
-**LOD terrain.** With Distant Horizons 3.3.4 installed, `lod/LodTerrain` builds
+**LOD terrain.** With Distant Horizons 3.4.0 or later installed, `lod/LodTerrain` builds
 its far terrain as retained Remix instances beyond Minecraft's own terrain: the
-LOD mod decides which sections exist and which are drawn, three low-priority
+LOD mod decides which sections exist and which are drawn and hands them over through
+its render-definition API. While Remix draws the world, `RemixRenderDefinition`
+stands in for the LOD mod's own renderer (`setRenderDefinitionOverrideAsync`): it keeps
+the vertex buffers the LOD mod uploads in memory (`CapturedVertexBuffer`), takes the
+sections it draws each frame as LOD sections (`DhTerrainFeed`: a buffer container is
+one build of one section, shown while drawn, hidden while not, closed when its buffers
+close), and draws nothing itself, the LOD mod's fog, fades and copy into the main
+target included. A bound frustum that culls nothing (`IDhApiCullingFrustum`) makes it
+hand over the sections behind the camera too. Binding or clearing the definition
+rebuilds every section, which is how a capture that starts late receives the sections
+already built; stopping capture gives the LOD mod its own drawing back. Three low-priority
 threads build each section's mesh against the current clip (one fell some
 eighty sections behind a camera flying across a city), and the render
 thread installs them under a frame budget and a budget of mesh data, the LOD
@@ -487,12 +502,8 @@ while a quarter of the budget is free. The LOD mod
 swaps detail once its own buffers are uploaded, before these threads have built
 the meshes, so a section it hides lingers, still drawn, while one it shows over
 the same ground awaits its mesh, and built ones are held hidden until the
-lingering ones go: the detail changes at once rather than through a hole. It
-draws nothing while capture is on, so its uploads complete without filling GPU
-buffers (`LodBufferContainerMixin`), and stopping capture rebuilds them. Its
-vanilla fade is skipped then too (`ClientApiFadeMixin`): fading the main
-target's terrain toward its empty textures drew black wherever the main target's
-depth held land. Zoomed in by half or more, the LOD mod raises the detail of every
+lingering ones go: the detail changes at once rather than through a hole. Zoomed
+in by half or more, the LOD mod raises the detail of every
 section in a cone about the view and lowers it when the zoom ends; here each is a
 mesh handed to Remix, 1.8 GiB in twelve seconds for a pistol's sight across a
 city, so while capturing a zoom reaches the terrain only once it has been held for
@@ -507,11 +518,19 @@ texture, each divided by its largest factor, and the quad carries its colour
 times that factor, since the runtime multiplies a vertex colour by a texture that
 holds at most 1; the coordinates repeat the tile once a block in the LOD mod's
 orientation, wrapped within its bounds. Tile 0, the untextured one, is white.
-The LOD mod cuts a tile when it first meets a block and drops its tiles only when
-a world loads, so a resource reload has it drop them and rebuild every section
-(`DistantHorizonsCompat.reloadTiles`), and `LodTiles` starts its copy over
-whenever they are dropped (`BlockTextureRegistryMixin`), not only when their
-count falls. The runtime takes emission and a
+The tiles arrive as the LOD mod writes them into its atlas (`DhTileAtlas`). It cuts
+a tile when it first meets a block and drops its tiles only when a world loads or
+its render cache is cleared, so a resource reload clears the cache, which rebuilds
+every section (`DistantHorizonsCompat.reloadTiles`); a write over a tile already
+held, as after such a clear, starts `LodTiles`' copy over, not only a count that falls.
+At its finest detail the LOD mod builds block models: quads with offsets within the
+block in 256ths and, flagged, texture coordinates across their tile, only for a
+definition that asks for that vertex layout, which `RemixRenderDefinition` does.
+`LodMeshBuilder` emits a quad with offsets by its corners, kept or dropped whole by
+the chunk its centre stands in, and a quad that reads its own coordinates is cut out
+where its tile is clear, as the LOD mod discards those texels: `LodTiles` keeps
+alpha 0 there and the cutout tile material tests it. Water tops come lowered to
+their surface the same way and are not sunk again. The runtime takes emission and a
 translucent surface's transmittance only from textures, so lava and glowing
 blocks (the LOD mod's `LAVA` and `ILLUMINATED` materials) and its translucent
 buffer (glass, ice) carry their colour as coordinates into a palette texture of
@@ -536,17 +555,15 @@ light, liquids aside, is marked illuminated through its block-state event
 (`DistantHorizonsCompat`), bound before a world loads since the LOD mod caches a
 state's material.
 The boxes the LOD mod draws for itself or another mod through its API, its beacon
-beams past the render distance among them, are followed from each group's addition
-to one of the LOD mod's per-level renderers until it is removed, that renderer is
-cleared or closed, or the group closes (`GenericObjectRendererMixin`,
-`RenderableBoxGroupMixin`), since its rendering is cancelled while Remix draws,
-and are drawn only while their renderer is the one of the level the player is
-in, the only one the LOD mod draws (`DistantHorizonsCompat.shownBoxRenderer`).
-Leaving a dimension in single-player stops that level's renderer without closing
-it or its groups, and followed only to their close, the last dimension's beams
-stayed. Each start of a level's rendering makes a new beacon group and leaves the
-last one in the renderer, no longer updated, so a new one stands in for the old.
-`Lod.BoxGroups` in the performance report counts the groups drawn. Each
+beams past the render distance among them, arrive through the definition's generic
+renderer, which the LOD mod calls each frame for every active group of the level the
+player is in (`DhBoxFeed`): a group seen in one frame and not the next has gone,
+whether it was removed, closed or left behind in another level. Leaving a dimension
+in single-player stops that level's renderer without closing it or its groups, and
+followed only to their close, the last dimension's beams had stayed (#36). A box lies
+at its group's origin plus its own position, as the LOD mod draws it: the beacons'
+group moves its origin near the camera. `Lod.BoxGroups` in the performance report
+counts the groups drawn. Each
 group becomes one retained mesh (`LodBoxes`, #36): glowing
 boxes in the palette's emissive material at the terrain's emission, the rest in
 their colour. A group's mesh is built again when its boxes change. The beacon group

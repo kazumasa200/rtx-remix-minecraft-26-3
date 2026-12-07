@@ -49,11 +49,12 @@ import java.util.concurrent.Executors;
  * Far terrain from an LOD mod, as retained Remix instances beyond Minecraft's
  * own terrain.
  *
- * <p>With the release of Distant Horizons the capture is written against, the LOD mod decides
- * which sections exist, at what detail, and which are drawn; {@link LodSection} carries those
- * decisions over. With another release whose public API matches, {@link LodApiSections} makes
- * those decisions here and builds the sections from the LOD mod's block data instead, nearer
- * and without its textures, rather than drawing no LOD terrain at all. Here, on the render
+ * <p>With a release of Distant Horizons that has render definitions, the LOD mod decides which
+ * sections exist, at what detail, and which are drawn, and hands them over through its public
+ * render API; {@link LodSection} carries those decisions over. With an older release whose public
+ * API matches, {@link LodApiSections} makes those decisions here and builds the sections from the
+ * LOD mod's block data instead, nearer and without its textures, rather than drawing no LOD
+ * terrain at all. Here, on the render
  * thread, a section's copied geometry is sent to the builder threads with the
  * current clip, and the finished mesh is installed under a frame budget as one
  * instance, submitted where it is created and again only when the mod shows or
@@ -71,9 +72,9 @@ public final class LodTerrain {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(LodTerrain.class);
 
-    /** The installed Distant Horizons is the release whose renderer is captured. */
-    private static final boolean CAPTURE = DistantHorizonsMixinPlugin.SUPPORTED;
-    /** Another release, whose public API this mod can build its own LOD sections from. */
+    /** The installed Distant Horizons has render definitions, through which its renderer is captured. */
+    private static final boolean CAPTURE = DistantHorizonsMixinPlugin.RENDER_DEFINITIONS && DhPublicApi.compatible();
+    /** An older release, whose public API this mod can build its own LOD sections from. */
     private static final boolean PUBLIC_DATA = DistantHorizonsMixinPlugin.UNTESTED && DhApiTerrain.available();
     private static final long INSTALL_BUDGET_NS = 1_000_000L;
     /** Common glass, as Minecraft's own glass takes it. */
@@ -184,8 +185,9 @@ public final class LodTerrain {
     private int clipCenterZ = Integer.MIN_VALUE;
     private RemixMaterial groundMaterial;
     /** The LOD mod's block-face tiles, when it is installed (#25). */
-    private final LodTiles tiles = CAPTURE ? new LodTiles(DistantHorizonsCompat.TILES) : null;
+    private final LodTiles tiles = CAPTURE ? new LodTiles(DistantHorizonsCompat.tiles()) : null;
     private RemixMaterial tileMaterial;
+    private RemixMaterial cutoutMaterial;
     private RemixTexture palette;
     private RemixMaterial glassMaterial;
     private RemixMaterial glowMaterial;
@@ -212,7 +214,7 @@ public final class LodTerrain {
             apiSections = new LodApiSections(new DhApiTerrain(), timer);
         } else {
             apiSections = null;
-            if (DistantHorizonsMixinPlugin.UNTESTED) {
+            if (DistantHorizonsMixinPlugin.INSTALLED) {
                 LOGGER.warn("Distant Horizons' public API is not the version this mod builds on; "
                         + "no LOD terrain is drawn with RTX on");
             }
@@ -298,7 +300,8 @@ public final class LodTerrain {
      * world this frame; while it is false the LOD mod draws for itself.
      */
     public void update(RemixAPI api, Vec3 camera, BlockTextureManager textures, boolean active, ChunkManager terrain) {
-        if (DistantHorizonsMixinPlugin.UNTESTED) DistantHorizonsRasterHold.set(active);
+        // A release that is not captured draws for itself, into the main target laid over the image.
+        if (DistantHorizonsMixinPlugin.INSTALLED && !CAPTURE) DistantHorizonsRasterHold.set(active);
         boolean wanted = (CAPTURE || apiSections != null) && enabled && active && terrain != null;
         if (wanted != capturing) setCapturing(wanted);
         boolean eventsPending = drainEvents(api);
@@ -314,12 +317,13 @@ public final class LodTerrain {
                     textures != null ? textures.spriteColors() : BlockTextureManager.SpriteColors.EMPTY,
                     ClientViewDistance.chunks());
         }
+        if (CAPTURE) DistantHorizonsCompat.keepBound();
         resolveSwaps(api, eventsPending);
         updateClip(camera, terrain);
         if (tiles != null) tiles.refresh(api);
         startBuilds(textures);
         boxes.update(api, textures != null ? glowMaterial(textures.terrainEmissionIntensity()) : null,
-                groundMaterial(), retirement, CAPTURE ? DistantHorizonsCompat.shownBoxRenderer() : null,
+                groundMaterial(), retirement,
                 camera.x, camera.z, ClientViewDistance.chunks() * 16.0);
         timer.count(cntBoxGroups, boxes.drawnGroups());
         retirement.drainFrame();
@@ -378,6 +382,8 @@ public final class LodTerrain {
         groundMaterial = null;
         if (tileMaterial != null && !tileMaterial.isDeleted()) tileMaterial.destroy();
         tileMaterial = null;
+        if (cutoutMaterial != null && !cutoutMaterial.isDeleted()) cutoutMaterial.destroy();
+        cutoutMaterial = null;
         if (tiles != null) tiles.destroy();
         destroyPaletteMaterials();
         if (palette != null && !palette.isDeleted()) palette.destroy();
@@ -704,6 +710,7 @@ public final class LodTerrain {
         RemixMaterial ground = tiled != null ? tiled : groundMaterial();
         // Read once: a build sees the tiles uploaded before it began, and its quads name no other.
         float[] tileScales = tiled != null ? tiles.scales() : null;
+        RemixMaterial cutout = tiled != null ? cutoutMaterial() : null;
         RemixMaterial water = textures != null ? textures.getWaterSurfaceMaterial() : null;
         if (ground == null) return;
         RemixMaterial glass = glassMaterial();
@@ -732,7 +739,7 @@ public final class LodTerrain {
                 Throwable failure = null;
                 try {
                     mesh = LodMeshBuilder.build(geometry, buildClip, section.minX, section.minZ,
-                            ground, tileScales, water, glass, glow, lamp);
+                            ground, tileScales, cutout, water, glass, glow, lamp);
                 } catch (Throwable t) {
                     failure = t;
                 } finally {
@@ -876,24 +883,39 @@ public final class LodTerrain {
      */
     private RemixMaterial tileMaterial() {
         if (tileMaterial != null && !tileMaterial.isDeleted()) return tileMaterial;
+        tileMaterial = createTileMaterial(false);
+        return tileMaterial;
+    }
+
+    /**
+     * The tiles cut out where they are clear, for the quads that read their own texture
+     * coordinates, a block model's among them, as the LOD mod discards those texels.
+     */
+    private RemixMaterial cutoutMaterial() {
+        if (cutoutMaterial != null && !cutoutMaterial.isDeleted()) return cutoutMaterial;
+        cutoutMaterial = createTileMaterial(true);
+        return cutoutMaterial;
+    }
+
+    private RemixMaterial createTileMaterial(boolean cutout) {
         RemixTexture texture = tiles != null ? tiles.texture() : null;
         if (texture == null || texture.isDeleted()) return null;
         try {
+            MaterialInfoOpaqueEXT.Builder opaque = MaterialInfoOpaqueEXT.builder()
+                    .albedoConstant(1f, 1f, 1f)
+                    .roughnessConstant(0.9f)
+                    .metallicConstant(0f);
+            if (cutout) opaque.alphaTestType(4).alphaReferenceValue(LodTiles.CUTOUT_ALPHA_REFERENCE);
             MaterialInfo info = MaterialInfo.builder()
                     .albedoTexture(texture.getHandle())
                     .filterMode(0)
-                    .opaqueExt(MaterialInfoOpaqueEXT.builder()
-                            .albedoConstant(1f, 1f, 1f)
-                            .roughnessConstant(0.9f)
-                            .metallicConstant(0f)
-                            .build())
+                    .opaqueExt(opaque.build())
                     .build();
-            tileMaterial = RemixMaterialStore.get().create(new RemixMaterial(info, List.of(texture), null));
+            return RemixMaterialStore.get().create(new RemixMaterial(info, List.of(texture), null));
         } catch (RuntimeException e) {
             LOGGER.error("Failed to create the LOD tile material", e);
-            tileMaterial = null;
+            return null;
         }
-        return tileMaterial;
     }
 
     private RemixTexture palette() {

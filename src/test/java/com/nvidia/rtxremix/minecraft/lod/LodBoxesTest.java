@@ -8,15 +8,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LodBoxesTest {
 
     private final LodBoxes boxes = new LodBoxes();
-    /** The LOD mod's box renderers of two levels. */
-    private final Object overworld = new Object();
-    private final Object nether = new Object();
 
     /** A group with no boxes; equal to every other, as the LOD mod's empty lists are. */
     private static final class Group implements LodBoxes.Source {
@@ -34,63 +29,44 @@ class LodBoxesTest {
     }
 
     @Test
-    void aGroupIsDrawnOnlyWhileItsLevelsRendererIs() {
+    void aGroupCountsFromItsOpeningToItsClosing() {
         Group beacons = new Group();
-        LodBoxes.opened(beacons, overworld);
-        boxes.applyEvents();
-        assertTrue(boxes.isShown(beacons, overworld));
-        // In the Nether the Overworld's renderer is stopped, not closed: its groups stay held.
-        assertFalse(boxes.isShown(beacons, nether));
-        assertFalse(boxes.isShown(beacons, LodBoxes.NO_RENDERER));
-        assertEquals(1, boxes.liveCount());
-        // Unable to tell which renderer is drawn, every group is.
-        assertTrue(boxes.isShown(beacons, null));
-    }
-
-    @Test
-    void aGroupLeavesWithTheRendererThatHeldIt() {
-        Group beacons = new Group();
-        LodBoxes.opened(beacons, overworld);
+        LodBoxes.opened(beacons);
         boxes.applyEvents();
         assertEquals(1, boxes.liveCount());
 
-        // The level's renderer closes and reports each group it held.
         LodBoxes.closed(beacons);
         boxes.applyEvents();
         assertEquals(0, boxes.liveCount());
     }
 
     @Test
-    void aGroupRemovedAndAddedAgainBetweenFramesStays() {
+    void aGroupClosedAndOpenedAgainBetweenFramesStays() {
         Group beacons = new Group();
-        LodBoxes.opened(beacons, overworld);
+        LodBoxes.opened(beacons);
         LodBoxes.closed(beacons);
-        LodBoxes.opened(beacons, nether);
+        LodBoxes.opened(beacons);
         boxes.applyEvents();
         assertEquals(1, boxes.liveCount());
-        assertTrue(boxes.isShown(beacons, nether));
-        assertFalse(boxes.isShown(beacons, overworld));
     }
 
     @Test
     void groupsAreToldApartByIdentityNotEquality() {
         Group overworldBeacons = new Group();
         Group netherBeacons = new Group();
-        LodBoxes.opened(overworldBeacons, overworld);
-        LodBoxes.opened(netherBeacons, nether);
+        LodBoxes.opened(overworldBeacons);
+        LodBoxes.opened(netherBeacons);
         LodBoxes.closed(overworldBeacons);
-        // Closing both the group and its renderer reports it twice.
         LodBoxes.closed(overworldBeacons);
         boxes.applyEvents();
         assertEquals(1, boxes.liveCount());
-        assertTrue(boxes.isShown(netherBeacons, nether));
     }
 
     @Test
-    void addingAGroupTwiceKeepsOneEntry() {
+    void openingAGroupTwiceKeepsOneEntry() {
         Group beacons = new Group();
-        LodBoxes.opened(beacons, overworld);
-        LodBoxes.opened(beacons, overworld);
+        LodBoxes.opened(beacons);
+        LodBoxes.opened(beacons);
         LodBoxes.closed(beacons);
         boxes.applyEvents();
         assertEquals(0, boxes.liveCount());

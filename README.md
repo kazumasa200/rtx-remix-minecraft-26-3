@@ -55,9 +55,10 @@ in other worlds and resource packs.
   rippling water.
 - **Rain.** Puddles form on open ground, and distant land fades into the
   overcast.
-- **Distant terrain.** With Distant Horizons 3.3.4 installed, its terrain
-  beyond the render distance is path traced too (experimental). Other releases
-  get a nearer, plainer LOD terrain built from Distant Horizons' public data.
+- **Distant terrain.** With Distant Horizons 3.4.0 or later installed, its
+  terrain beyond the render distance is path traced too (experimental), the
+  nearest of it with blocks in their real shape. Older releases get a nearer,
+  plainer LOD terrain built from Distant Horizons' public data.
 - **Lighter in busy places.** Where thousands of lights are in reach, as in a
   city lit by sea lanterns, about 4,000 are drawn, so the frame rate holds.
 
@@ -80,7 +81,7 @@ Three areas have had less attention than the rest:
 - **Other mods.** It has had limited testing alongside other mods, and a
   renderer that takes over the scene the way this one does is likely to
   conflict with anything that changes rendering or the chunk pipeline.
-  Distant Horizons 3.3.4 is the one tested companion.
+  Distant Horizons 3.4.0 is the one tested companion.
 - **A full playthrough.** Blocks, mobs, dimensions, and situations the showcase
   never reaches have had less care, and some will look wrong or run slowly.
 - **Other versions.** It targets Minecraft 26.3 only. For 1.21.1, use

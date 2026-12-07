@@ -140,7 +140,7 @@ final class LodColumnMesher {
         }
     }
 
-    /** Growable quad data in the LOD mod's 16-byte vertex layout, from {@link DirectBufferPool}. */
+    /** Growable quad data in the LOD mod's vertex layout with offsets, from {@link DirectBufferPool}. */
     static final class Quads {
         ByteBuffer data;
         int quads;
@@ -158,10 +158,11 @@ final class LodColumnMesher {
             }
             int at = quads * LodMeshBuilder.DH_QUAD_BYTES;
             // The builder reads a quad's extent from its corners' bounds; their order does not matter.
+            int stride = LodMeshBuilder.DH_VERTEX_BYTES;
             vertex(at, x0, y0, z0, argb, dhMaterial, face);
-            vertex(at + 16, x1, y1, z1, argb, dhMaterial, face);
-            vertex(at + 32, x0, y1, z1, argb, dhMaterial, face);
-            vertex(at + 48, x1, y0, z0, argb, dhMaterial, face);
+            vertex(at + stride, x1, y1, z1, argb, dhMaterial, face);
+            vertex(at + 2 * stride, x0, y1, z1, argb, dhMaterial, face);
+            vertex(at + 3 * stride, x1, y0, z0, argb, dhMaterial, face);
             quads++;
         }
 
@@ -177,6 +178,8 @@ final class LodColumnMesher {
             data.put(at + 12, (byte) dhMaterial);
             data.put(at + 13, (byte) face);
             data.putShort(at + 14, (short) 0);
+            // Whole blocks, no texture coordinates of its own, no normal.
+            data.putLong(at + 16, 0L);
         }
 
         /** The quads written, as a buffer positioned at 0; still owned by this. */

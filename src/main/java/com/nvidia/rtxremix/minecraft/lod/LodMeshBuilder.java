@@ -20,12 +20,16 @@ import java.util.List;
 /**
  * Turns one LOD section's quads into a Remix mesh in section-local space.
  *
- * <p>The input is Distant Horizons' 16-byte vertex, the layout Iris mirrors
- * and DH therefore keeps stable: unsigned 16-bit x, y and z in blocks from the
- * section's minimum corner (y from the level's minimum height), a light and
- * offset short, RGBA colour, a block material id, the face index (down, up,
- * north, south, west, east) and a texture tile id. Four vertices make one
- * axis-aligned quad.
+ * <p>The input is Distant Horizons' 24-byte vertex with offsets: unsigned 16-bit
+ * x, y and z in blocks from the section's minimum corner (y from the level's
+ * minimum height), a light and offset short, RGBA colour, a block material id,
+ * the face index (down, up, north, south, west, east) and a texture tile id,
+ * then unsigned offsets within the block in 256ths, flags, texture coordinates
+ * across the tile in 255ths and a packed normal. Four vertices make one quad.
+ * Most are whole-block box faces, axis-aligned; a block model's quads, which
+ * it builds only at its finest detail, and water tops lowered to a flowing
+ * surface carry offsets, and a quad flagged to use its own texture
+ * coordinates is cut out where its tile is clear, as the LOD mod draws it.
  *
  * <p>Quads over chunks that Minecraft's own terrain covers are cut away, a
  * merged quad split along chunk borders, so the two never draw the same
@@ -34,8 +38,13 @@ import java.util.List;
  */
 final class LodMeshBuilder {
 
-    static final int DH_VERTEX_BYTES = 16;
+    static final int DH_VERTEX_BYTES = 24;
     static final int DH_QUAD_BYTES = 4 * DH_VERTEX_BYTES;
+    /** Flag: the quad reads its own texture coordinates and is cut out where its tile is clear. */
+    static final int FLAG_MODEL_UV = 1;
+    private static final float SUB = 1f / 256f;
+    /** The shader keeps a coordinate of 1 off the next tile. */
+    private static final float UV_MAX = 0.999f;
     /** {@code EDhApiBlockMaterial.WATER}. */
     static final int WATER_MATERIAL = 12;
     /** {@code EDhApiBlockMaterial.LAVA}. */
@@ -181,21 +190,25 @@ final class LodMeshBuilder {
      * ground quads read the tile each names; without, {@code solid} is one white texel.
      * {@code water}, {@code glass}, {@code glow} and {@code lamp} may be null,
      * which draws those quads as plain ground. Lava takes {@code glow}, every
-     * other block that gives off light {@code lamp}.
+     * other block that gives off light {@code lamp}. {@code cutout}, the tiles
+     * cut out where clear, takes the quads that use their own texture
+     * coordinates; without it, or without tiles, they draw as ground.
      */
     static RemixMesh build(LodGeometry geometry, Clip clip, int originX, int originZ,
-                           RemixMaterial solid, float[] tileScales, RemixMaterial water,
+                           RemixMaterial solid, float[] tileScales, RemixMaterial cutout, RemixMaterial water,
                            RemixMaterial glass, RemixMaterial glow, RemixMaterial lamp) {
         Bucket ground = tileScales != null ? new Bucket(tileScales) : new Bucket(Paint.VERTEX);
+        Bucket cutoutBucket = tileScales != null && cutout != null ? new Bucket(tileScales) : ground;
         Bucket waterBucket = water != null ? new Bucket(Paint.WATER) : ground;
         Bucket glassBucket = glass != null ? new Bucket(Paint.GLASS) : ground;
         Bucket glowBucket = glow != null ? new Bucket(Paint.PALETTE) : ground;
         Bucket lampBucket = lamp != null ? new Bucket(Paint.PALETTE) : ground;
         try {
-            convert(geometry, clip, originX, originZ, ground, waterBucket, glassBucket, glowBucket,
+            convert(geometry, clip, originX, originZ, ground, cutoutBucket, waterBucket, glassBucket, glowBucket,
                     lampBucket);
-            List<RemixMeshSurface> surfaces = new ArrayList<>(5);
+            List<RemixMeshSurface> surfaces = new ArrayList<>(6);
             ground.addSurface(surfaces, solid);
+            if (cutoutBucket != ground) cutoutBucket.addSurface(surfaces, cutout);
             if (waterBucket != ground) waterBucket.addSurface(surfaces, water);
             if (glassBucket != ground) glassBucket.addSurface(surfaces, glass);
             if (glowBucket != ground) glowBucket.addSurface(surfaces, glow);
@@ -203,6 +216,7 @@ final class LodMeshBuilder {
             return surfaces.isEmpty() ? null : new RemixMesh(surfaces.toArray(new RemixMeshSurface[0]));
         } finally {
             ground.release();
+            cutoutBucket.release();
             waterBucket.release();
             glassBucket.release();
             glowBucket.release();
@@ -212,16 +226,17 @@ final class LodMeshBuilder {
 
     static void convert(LodGeometry geometry, Clip clip, int originX, int originZ,
                         Bucket ground, Bucket water) {
-        convert(geometry, clip, originX, originZ, ground, water, ground, ground, ground);
+        convert(geometry, clip, originX, originZ, ground, ground, water, ground, ground, ground);
     }
 
     static void convert(LodGeometry geometry, Clip clip, int originX, int originZ,
-                        Bucket ground, Bucket water, Bucket glass, Bucket glow, Bucket lamp) {
+                        Bucket ground, Bucket cutout, Bucket water, Bucket glass, Bucket glow, Bucket lamp) {
         ByteBuffer data = geometry.data.duplicate().order(ByteOrder.LITTLE_ENDIAN);
         for (int quad = 0; quad < geometry.quadCount; quad++) {
             int base = quad * DH_QUAD_BYTES;
             int x0 = Integer.MAX_VALUE, y0 = Integer.MAX_VALUE, z0 = Integer.MAX_VALUE;
             int x1 = Integer.MIN_VALUE, y1 = Integer.MIN_VALUE, z1 = Integer.MIN_VALUE;
+            boolean offset = false;
             for (int v = 0; v < 4; v++) {
                 int at = base + v * DH_VERTEX_BYTES;
                 int x = data.getShort(at) & 0xFFFF;
@@ -230,7 +245,9 @@ final class LodMeshBuilder {
                 x0 = Math.min(x0, x); x1 = Math.max(x1, x);
                 y0 = Math.min(y0, y); y1 = Math.max(y1, y);
                 z0 = Math.min(z0, z); z1 = Math.max(z1, z);
+                offset |= (data.getInt(at + 16) & 0xFFFFFF) != 0;
             }
+            boolean ownUv = (data.get(base + 19) & FLAG_MODEL_UV) != 0;
             int color = OPAQUE
                     | (data.get(base + 8) & 0xFF) << 16
                     | (data.get(base + 9) & 0xFF) << 8
@@ -252,15 +269,95 @@ final class LodMeshBuilder {
             } else {
                 bucket = ground;
             }
+            if (ownUv && bucket == ground) bucket = cutout;
             if (bucket.paint == Paint.GLASS) color = LodPalette.glassTint(color);
             if (bucket.paint == Paint.TILE) {
                 tile = LodTiles.usable(tile, bucket.tileScales);
                 color = LodTiles.scaled(color, bucket.tileScales[tile]);
             }
+            if (offset || ownUv) {
+                emitCorners(data, base, face, tile, ownUv, clip, originX, originZ, color, bucket);
+                continue;
+            }
             QuadRect rect = new QuadRect(face, originX + x0, originX + x1, y0, y1,
                     originZ + z0, originZ + z1, tile);
             emitClipped(rect, clip, originX, originZ, color, bucket);
         }
+    }
+
+    /**
+     * Emits a quad by its four corners: a block model's quad or a lowered water top, which need
+     * not be axis-aligned or whole blocks. Such a quad lies within its block, so the clip keeps or
+     * drops it whole, by the chunk its centre stands in. Water is not sunk further here: the LOD
+     * mod lowered it to its surface already.
+     */
+    private static void emitCorners(ByteBuffer data, int base, int face, int tile, boolean ownUv, Clip clip,
+                                    int originX, int originZ, int color, Bucket bucket) {
+        float[] p = bucket.corners;
+        float cx = 0f;
+        float cz = 0f;
+        for (int v = 0; v < 4; v++) {
+            int at = base + v * DH_VERTEX_BYTES;
+            p[v * 3] = (data.getShort(at) & 0xFFFF) + (data.get(at + 16) & 0xFF) * SUB;
+            p[v * 3 + 1] = (data.getShort(at + 2) & 0xFFFF) + (data.get(at + 17) & 0xFF) * SUB - SINK;
+            p[v * 3 + 2] = (data.getShort(at + 4) & 0xFFFF) + (data.get(at + 18) & 0xFF) * SUB;
+            cx += p[v * 3];
+            cz += p[v * 3 + 2];
+        }
+        int chunkX = Math.floorDiv(originX + (int) Math.floor(cx * 0.25f), 16);
+        int chunkZ = Math.floorDiv(originZ + (int) Math.floor(cz * 0.25f), 16);
+        if (clip.clips(chunkX, chunkZ)) return;
+
+        // The plane's normal, turned to the side the LOD mod shades it as.
+        float ux = p[3] - p[0], uy = p[4] - p[1], uz = p[5] - p[2];
+        float wx = p[6] - p[0], wy = p[7] - p[1], wz = p[8] - p[2];
+        float nx = uy * wz - uz * wy;
+        float ny = uz * wx - ux * wz;
+        float nz = ux * wy - uy * wx;
+        float length = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+        float fx = face == EAST ? 1f : face == WEST ? -1f : 0f;
+        float fy = face == UP ? 1f : face == DOWN ? -1f : 0f;
+        float fz = face == SOUTH ? 1f : face == NORTH ? -1f : 0f;
+        if (length < 1e-6f) {
+            nx = fx;
+            ny = fy;
+            nz = fz;
+        } else {
+            float sign = nx * fx + ny * fy + nz * fz < 0f ? -1f : 1f;
+            nx *= sign / length;
+            ny *= sign / length;
+            nz *= sign / length;
+        }
+
+        if (bucket.paint == Paint.TILE) {
+            float u0 = LodTiles.u0(tile);
+            float v0 = LodTiles.v0(tile);
+            float[] uv = bucket.cornerUvs(tile);
+            for (int v = 0; v < 4; v++) {
+                float s;
+                float t;
+                if (ownUv) {
+                    int at = base + v * DH_VERTEX_BYTES;
+                    s = Math.min((data.get(at + 20) & 0xFF) / 255f, UV_MAX);
+                    t = Math.min((data.get(at + 21) & 0xFF) / 255f, UV_MAX);
+                } else {
+                    // Once a block, in the orientation the LOD mod's shader gives each face.
+                    float x = p[v * 3], y = p[v * 3 + 1] + SINK, z = p[v * 3 + 2];
+                    switch (face) {
+                        case DOWN -> { s = x; t = -z; }
+                        case UP -> { s = x; t = z; }
+                        case NORTH -> { s = -x; t = -y; }
+                        case SOUTH -> { s = x; t = -y; }
+                        case WEST -> { s = z; t = -y; }
+                        default -> { s = -z; t = -y; }
+                    }
+                }
+                uv[v * 2] = u0 + s * LodTiles.TILE_U;
+                uv[v * 2 + 1] = v0 + t * LodTiles.TILE_V;
+            }
+        }
+        bucket.quad(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11],
+                nx, ny, nz, color, originX, originZ);
     }
 
     /** One decoded quad in world block coordinates (y stays section-local). */
@@ -369,6 +466,8 @@ final class LodMeshBuilder {
         final float[] tileScales;
         /** For {@link Paint#TILE}: the next quad's corner coordinates and its tile's bounds. */
         private final float[] tileUvs = new float[8];
+        /** Scratch for a quad emitted by its corners. */
+        final float[] corners = new float[12];
         private int tileBoundsMin;
         private int tileBoundsMax;
         ByteBuffer vertices;
@@ -414,6 +513,13 @@ final class LodMeshBuilder {
                 tileUvs[corner * 2] = u0 + s * LodTiles.TILE_U;
                 tileUvs[corner * 2 + 1] = v0 + t * LodTiles.TILE_V;
             }
+        }
+
+        /** For {@link Paint#TILE}: takes the next quad's tile; the caller fills the corner coordinates returned. */
+        float[] cornerUvs(int tile) {
+            tileBoundsMin = LodTiles.boundsMin(tile);
+            tileBoundsMax = LodTiles.boundsMax(tile);
+            return tileUvs;
         }
 
         Bucket(boolean water) {

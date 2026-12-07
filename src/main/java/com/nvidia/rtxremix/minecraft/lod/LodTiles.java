@@ -31,6 +31,10 @@ import java.util.Arrays;
  *
  * <p>Tile 0 is the LOD mod's untextured tile, which stores the average everywhere and is
  * white here, so untextured quads read it and keep their plain colour.
+ *
+ * <p>A texel the tile leaves fully clear keeps alpha 0, everything else 255: the LOD mod cuts
+ * those texels out of the quads that read their own texture coordinates, a block model's among
+ * them, and the cutout material does the same. Every other quad's material ignores alpha.
  */
 public final class LodTiles {
 
@@ -47,6 +51,8 @@ public final class LodTiles {
     }
 
     static final int TILE = 16;
+    /** The alpha below which the cutout material drops a texel. */
+    static final int CUTOUT_ALPHA_REFERENCE = 128;
     static final int TILES_PER_ROW = 256;
     static final int ROWS = 64;
     /** Tiles past this draw untextured; the LOD mod dedupes faces by content, so few packs come near. */
@@ -160,7 +166,7 @@ public final class LodTiles {
                     float factor = tile != null ? factor(tile, src, c) : 1f;
                     pixels.put(at + c, (byte) Math.round(Math.min(1f, factor / scale) * 255f));
                 }
-                pixels.put(at + 3, (byte) -1);
+                pixels.put(at + 3, tile != null && tile[src + 3] == 0 ? (byte) 0 : (byte) -1);
             }
         }
         return scale;

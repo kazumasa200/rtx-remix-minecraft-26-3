@@ -29,19 +29,14 @@ import org.slf4j.LoggerFactory;
 /**
  * Boxes the LOD mod draws beyond Minecraft's terrain for itself or for another mod, such as
  * Distant Horizons' beacon beams past the render distance (#36). While Remix draws the world the
- * LOD mod's rendering is cancelled, so it draws none of them, and every group it holds becomes one
- * retained Remix mesh: a box that glows in the palette's emissive material at the terrain's
- * emission, as LOD lava does, the rest opaque in their colour. A group's mesh is built again when
- * its boxes change and retired once the group closes. A group that only means to show what lies
- * past the render distance, as the beacons do, keeps that cut here: the LOD mod makes it while it
- * draws, which it no longer does.
+ * LOD mod draws none of them, and every group it would draw becomes one retained Remix mesh: a box
+ * that glows in the palette's emissive material at the terrain's emission, as LOD lava does, the
+ * rest opaque in their colour. A group's mesh is built again when its boxes change and retired
+ * once the group goes. A group that only means to show what lies past the render distance, as the
+ * beacons do, keeps that cut here: the LOD mod makes it while it draws, which it no longer does.
  *
- * <p>The LOD mod keeps a renderer of these groups per level and draws only the one of the level
- * the player is in. A group counts from its addition to a renderer until it is removed, that
- * renderer is cleared or closed, or the group closes, and is drawn only while its renderer is the
- * one the LOD mod draws. Leaving a dimension in single-player stops that level's renderer without
- * closing it or any of its groups, so following the groups' own close alone kept the last
- * dimension's beacon beams in the scene.
+ * <p>A group counts from its opening until its closing, which the LOD mod's compatibility class
+ * reports as the LOD mod starts and stops drawing it, the level the player left included.
  *
  * <p>{@link #opened} and {@link #closed} run on any thread; everything else on the render thread.
  */
@@ -73,36 +68,14 @@ public final class LodBoxes {
     private static final int FACES = 6;
     private static final int WHITE = 0xFFFFFFFF;
     /**
-     * Groups opened and closed on the LOD mod's threads, in the order they were, applied on the
-     * render thread: a group removed and added again between two frames stays.
+     * Groups opened and closed, in the order they were, applied on the render thread: a group
+     * closed and opened again between two frames stays.
      */
     private static final ConcurrentLinkedQueue<Event> EVENTS = new ConcurrentLinkedQueue<>();
-    /** Stands for "the LOD mod draws no renderer now", as while a level loads. */
-    public static final Object NO_RENDERER = new Object();
 
-    private static final class Event {
-        final Source source;
-        /** The renderer the group was added to; null for a closing. */
-        final Object renderer;
+    private record Event(Source source, boolean open) {}
 
-        Event(Source source, Object renderer) {
-            this.source = source;
-            this.renderer = renderer;
-        }
-    }
-
-    /** A group the LOD mod holds, and the renderer that holds it. */
-    private static final class Live {
-        final Source source;
-        Object renderer;
-
-        Live(Source source, Object renderer) {
-            this.source = source;
-            this.renderer = renderer;
-        }
-    }
-
-    private final List<Live> live = new ArrayList<>();
+    private final List<Source> live = new ArrayList<>();
     private final Map<Long, Group> groups = new HashMap<>();
     private final Signature signature = new Signature();
     private int drawnGroups;
@@ -114,14 +87,14 @@ public final class LodBoxes {
         RemixInstance instance;
     }
 
-    /** Called as the LOD mod adds a group to a renderer. */
-    public static void opened(Source group, Object renderer) {
-        EVENTS.add(new Event(group, renderer));
+    /** Called as the LOD mod starts drawing a group. */
+    public static void opened(Source group) {
+        EVENTS.add(new Event(group, true));
     }
 
-    /** Called as the LOD mod removes a group from a renderer, empties or closes one, or closes a group. */
+    /** Called as the LOD mod stops drawing a group. */
     public static void closed(Source group) {
-        EVENTS.add(new Event(group, null));
+        EVENTS.add(new Event(group, false));
     }
 
     /** Applies the queued openings and closings to the live groups, by identity. */
@@ -131,15 +104,14 @@ public final class LodBoxes {
             // By identity: the LOD mod's groups are lists, and equal ones would stand for each other.
             int at = -1;
             for (int i = 0; i < live.size(); i++) {
-                if (live.get(i).source == event.source) {
+                if (live.get(i) == event.source) {
                     at = i;
                     break;
                 }
             }
-            if (event.renderer != null) {
-                if (at < 0) live.add(new Live(event.source, event.renderer));
-                else live.get(at).renderer = event.renderer;
-            } else if (at >= 0) {
+            if (event.open && at < 0) {
+                live.add(event.source);
+            } else if (!event.open && at >= 0) {
                 live.remove(at);
             }
         }
@@ -150,32 +122,17 @@ public final class LodBoxes {
         return live.size();
     }
 
-    /** Whether a group the LOD mod holds is drawn while it draws {@code shownRenderer}, for tests. */
-    boolean isShown(Source source, Object shownRenderer) {
-        for (int i = 0; i < live.size(); i++) {
-            Live entry = live.get(i);
-            if (entry.source == source) return shows(entry, shownRenderer);
-        }
-        return false;
-    }
-
     /** How many groups the last update drew, for the performance report. */
     int drawnGroups() {
         return drawnGroups;
     }
 
-    private static boolean shows(Live entry, Object shownRenderer) {
-        return shownRenderer == null || entry.renderer == shownRenderer;
-    }
-
     /**
-     * Installs every group of the renderer the LOD mod draws whose boxes changed since the last
-     * call, and retires the meshes of the rest. {@code shownRenderer} is that renderer, or null when
-     * it cannot be told, which draws every group; {@code terrainRadius} is how far Minecraft's own
-     * terrain reaches.
+     * Installs every group the LOD mod draws whose boxes changed since the last call, and retires
+     * the meshes of the rest. {@code terrainRadius} is how far Minecraft's own terrain reaches.
      */
     void update(RemixAPI api, RemixMaterial glow, RemixMaterial plain, TerrainAssetRetirementQueue retirement,
-                Object shownRenderer, double cameraX, double cameraZ, double terrainRadius) {
+                double cameraX, double cameraZ, double terrainRadius) {
         applyEvents();
         drawnGroups = 0;
         Source source;
@@ -184,9 +141,8 @@ public final class LodBoxes {
             signature.cameraX = cameraX;
             signature.cameraZ = cameraZ;
             for (int i = 0; i < live.size(); i++) {
-                Live entry = live.get(i);
-                source = entry.source;
-                if (!shows(entry, shownRenderer) || !source.rtxremix$drawn()) continue;
+                source = live.get(i);
+                if (!source.rtxremix$drawn()) continue;
                 drawnGroups++;
                 Group group = groups.get(source.rtxremix$id());
                 if (group == null) {

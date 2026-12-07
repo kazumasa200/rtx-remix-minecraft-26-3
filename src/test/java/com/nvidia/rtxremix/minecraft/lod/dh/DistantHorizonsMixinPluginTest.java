@@ -10,20 +10,28 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DistantHorizonsMixinPluginTest {
     @Test
-    void supportsTheReleaseTheMixinsWereWrittenAgainst() throws Exception {
-        assertTrue(DistantHorizonsMixinPlugin.supports(Version.parse("3.3.4")));
-        assertTrue(DistantHorizonsMixinPlugin.supports(Version.parse("3.3.4+26.3")));
-    }
-
-    @Test
-    void otherReleasesDoNotTakeTheInternalMixins() throws Exception {
-        for (String version : new String[] {"3.3.3", "3.3.5", "3.4.0", "3.3.4-dev", "4.0.0", "development"}) {
-            assertFalse(DistantHorizonsMixinPlugin.supports(Version.parse(version)), version);
+    void renderDefinitionsCameWithThreeFour() throws Exception {
+        for (String version : new String[] {"3.4.0", "3.4.0+26.3", "3.4.1", "3.5.0", "4.0.0"}) {
+            assertTrue(DistantHorizonsMixinPlugin.hasRenderDefinitions(Version.parse(version)), version);
+        }
+        for (String version : new String[] {"3.3.4", "3.3.4+26.3", "2.9.0", "development"}) {
+            assertFalse(DistantHorizonsMixinPlugin.hasRenderDefinitions(Version.parse(version)), version);
         }
     }
 
     @Test
-    void absenceDoesNotApplyTheMixins() {
-        assertFalse(DistantHorizonsMixinPlugin.SUPPORTED);
+    void onlyTheCompiledReleaseTakesTheZoomHook() throws Exception {
+        assertTrue(DistantHorizonsMixinPlugin.isCompiledRelease(Version.parse("3.4.0")));
+        assertTrue(DistantHorizonsMixinPlugin.isCompiledRelease(Version.parse("3.4.0+26.3")));
+        for (String version : new String[] {"3.3.4", "3.4.1", "3.4.0-dev", "4.0.0", "development"}) {
+            assertFalse(DistantHorizonsMixinPlugin.isCompiledRelease(Version.parse(version)), version);
+        }
+    }
+
+    @Test
+    void absenceAppliesNothing() {
+        assertFalse(DistantHorizonsMixinPlugin.INSTALLED);
+        assertFalse(DistantHorizonsMixinPlugin.RENDER_DEFINITIONS);
+        assertFalse(DistantHorizonsMixinPlugin.UNTESTED);
     }
 }

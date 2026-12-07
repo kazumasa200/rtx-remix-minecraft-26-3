@@ -161,6 +161,76 @@ class LodMeshBuilderTest {
     }
 
     @Test
+    void aBlockModelsQuadKeepsItsCornersAndTileCoordinatesAndIsCutOut() {
+        ByteBuffer dh = quads(1);
+        // A flower's diagonal plane in block 3, 70, 5: corner to corner, a pixel in from each edge.
+        offsetVertex(dh, 3, 70, 5, 16, 0, 16, LodMeshBuilder.FLAG_MODEL_UV, 0, 255, 9, STONE, NORTH);
+        offsetVertex(dh, 3, 70, 5, 240, 0, 240, LodMeshBuilder.FLAG_MODEL_UV, 255, 255, 9, STONE, NORTH);
+        offsetVertex(dh, 3, 70, 5, 240, 224, 240, LodMeshBuilder.FLAG_MODEL_UV, 255, 0, 9, STONE, NORTH);
+        offsetVertex(dh, 3, 70, 5, 16, 224, 16, LodMeshBuilder.FLAG_MODEL_UV, 0, 0, 9, STONE, NORTH);
+        dh.flip();
+        LodGeometry geometry = LodGeometry.copyOf(List.of(dh), List.of());
+        float[] scales = new float[10];
+        java.util.Arrays.fill(scales, 1f);
+        LodMeshBuilder.Bucket tiled = new LodMeshBuilder.Bucket(scales);
+        LodMeshBuilder.Bucket cutout = new LodMeshBuilder.Bucket(scales);
+        try {
+            LodMeshBuilder.convert(geometry, LodMeshBuilder.Clip.NONE, 0, 0, tiled, cutout, water, tiled, tiled, tiled);
+
+            assertEquals(0, tiled.quads);
+            assertEquals(1, cutout.quads, "a quad reading its own coordinates goes to the cutout material");
+            assertEquals(3f + 16f / 256f, cutout.vertices.getFloat(0), 1e-6f);
+            assertEquals(70f - LodMeshBuilder.SINK, cutout.vertices.getFloat(4), 1e-6f);
+            assertEquals(5f + 240f / 256f, cutout.vertices.getFloat(64 + 8), 1e-6f);
+            assertEquals(70f + 224f / 256f - LodMeshBuilder.SINK, cutout.vertices.getFloat(2 * 64 + 4), 1e-6f);
+            // Diagonal: its normal lies in the horizontal plane, turned toward the north it is shaded as.
+            assertEquals(0f, cutout.vertices.getFloat(16), 1e-6f);
+            assertTrue(cutout.vertices.getFloat(20) < 0f, "turned to face north");
+            assertEquals(LodTiles.u0(9), cutout.vertices.getFloat(24), 1e-6f);
+            assertEquals(LodTiles.u0(9) + 0.999f * LodTiles.TILE_U, cutout.vertices.getFloat(64 + 24), 1e-6f);
+            assertEquals(LodTiles.v0(9) + 0.999f * LodTiles.TILE_V, cutout.vertices.getFloat(28), 1e-6f);
+            assertEquals(LodTiles.boundsMin(9), cutout.vertices.getInt(36));
+        } finally {
+            tiled.release();
+            cutout.release();
+            geometry.release();
+        }
+    }
+
+    @Test
+    void aLoweredWaterTopStandsWhereTheLodModLeftIt() {
+        ByteBuffer dh = quads(1);
+        // The LOD mod lowers a still water top to 14 / 16 of its block: one block down, 224 / 256 up.
+        offsetVertex(dh, 1, 62, 0, 0, 224, 0, 0, 0, 0, 0, LodMeshBuilder.WATER_MATERIAL, UP);
+        offsetVertex(dh, 1, 62, 1, 0, 224, 0, 0, 0, 0, 0, LodMeshBuilder.WATER_MATERIAL, UP);
+        offsetVertex(dh, 0, 62, 1, 0, 224, 0, 0, 0, 0, 0, LodMeshBuilder.WATER_MATERIAL, UP);
+        offsetVertex(dh, 0, 62, 0, 0, 224, 0, 0, 0, 0, 0, LodMeshBuilder.WATER_MATERIAL, UP);
+
+        convert(dh, LodMeshBuilder.Clip.NONE, 0, 0);
+
+        assertEquals(1, water.quads);
+        assertEquals(62f + 224f / 256f - LodMeshBuilder.SINK, water.vertices.getFloat(4), 1e-6f,
+                "not sunk again by the still-surface offset");
+        assertEquals(1f, water.vertices.getFloat(16), 1e-6f, "up normal");
+    }
+
+    @Test
+    void aQuadWithinABlockIsClippedWholeByTheChunkOfItsCentre() {
+        ByteBuffer dh = quads(2);
+        for (int x : new int[] {3, 40}) {
+            offsetVertex(dh, x, 70, 5, 0, 128, 0, LodMeshBuilder.FLAG_MODEL_UV, 0, 0, 0, STONE, UP);
+            offsetVertex(dh, x, 70, 5, 0, 128, 255, LodMeshBuilder.FLAG_MODEL_UV, 0, 255, 0, STONE, UP);
+            offsetVertex(dh, x, 70, 5, 255, 128, 255, LodMeshBuilder.FLAG_MODEL_UV, 255, 255, 0, STONE, UP);
+            offsetVertex(dh, x, 70, 5, 255, 128, 0, LodMeshBuilder.FLAG_MODEL_UV, 255, 0, 0, STONE, UP);
+        }
+
+        convert(dh, LodMeshBuilder.Clip.disk(0, 0, 1), 0, 0);
+
+        assertEquals(1, ground.quads, "the block in chunk 0 gives way; the one in chunk 2 stays");
+        assertEquals(40f, minLocal(ground, 0), 1e-6f);
+    }
+
+    @Test
     void theSignatureChangesOnlyWithTheChunksItRemoves() {
         LodMeshBuilder.Clip near = LodMeshBuilder.Clip.disk(0, 0, 4);
         assertEquals(0, near.signature(1024, 1024, 64), "a far section loses nothing");
@@ -204,7 +274,7 @@ class LodMeshBuilderTest {
         translucent.flip();
         LodGeometry geometry = LodGeometry.copyOf(List.of(opaque), List.of(translucent));
         try {
-            LodMeshBuilder.convert(geometry, clip, originX, originZ, ground, water, glass, glow, lamp);
+            LodMeshBuilder.convert(geometry, clip, originX, originZ, ground, ground, water, glass, glow, lamp);
         } finally {
             geometry.release();
         }
@@ -234,6 +304,17 @@ class LodMeshBuilderTest {
         dh.putShort((short) x).putShort((short) y).putShort((short) z).putShort((short) 0xF0);
         dh.put((byte) r).put((byte) g).put((byte) b).put((byte) 255);
         dh.put((byte) material).put((byte) face).putShort((short) 0);
+        dh.putLong(0L);
+    }
+
+    /** A vertex with offsets in 256ths, flags and texture coordinates in 255ths, as a block model's. */
+    private static void offsetVertex(ByteBuffer dh, int x, int y, int z, int subX, int subY, int subZ,
+                                     int flags, int u, int v, int tile, int material, int face) {
+        dh.putShort((short) x).putShort((short) y).putShort((short) z).putShort((short) 0xF0);
+        dh.put((byte) 0x40).put((byte) 0x40).put((byte) 0x40).put((byte) 255);
+        dh.put((byte) material).put((byte) face).putShort((short) tile);
+        dh.put((byte) subX).put((byte) subY).put((byte) subZ).put((byte) flags);
+        dh.put((byte) u).put((byte) v).putShort((short) 0x7F7F);
     }
 
     private static float minLocal(LodMeshBuilder.Bucket bucket, int axisOffset) {

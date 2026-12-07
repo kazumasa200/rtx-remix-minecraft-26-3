@@ -5,15 +5,8 @@
     "plugin": "com.nvidia.rtxremix.minecraft.lod.dh.DistantHorizonsMixinPlugin",
     "compatibilityLevel": "JAVA_25",
     "client": [
-        "BlockTextureRegistryAccessor",
-        "BlockTextureRegistryMixin",
         "CameraZoomMixin",
-        "ClientApiFadeMixin",
-        "GenericObjectRendererMixin",
-        "LodBufferContainerMixin",
-        "LodRenderSectionMixin",
-        "MinecraftClientWrapperMixin",
-        "RenderableBoxGroupMixin"
+        "MinecraftClientWrapperMixin"
     ],
     "injectors": {
         "defaultRequire": 1

@@ -17,42 +17,65 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Applies the Distant Horizons capture mixins only to the Distant Horizons release they were
- * written against. They reach into its renderer's internals, which any release may change, and
- * a mixin that no longer fits stops the game while it loads. On another release the LOD terrain
- * is not captured and a warning says so.
+ * Tells which way the installed Distant Horizons is captured, and applies the two hooks into
+ * its internals that its public API has no switch for.
+ *
+ * <p>From 3.4.0 its renderer is captured through its public render-definition API
+ * ({@link RemixRenderDefinition}). Before it, LOD terrain is built from its public data
+ * ({@code LodApiSections}). The zoom hold reaches into a class of its internals, which any release
+ * may change, and a mixin that no longer fits stops the game while it loads, so it applies only to
+ * the release this mod is compiled against. The hook that keeps Minecraft's cloud setting names its
+ * method by string and is allowed to miss, so it applies to every release.
  */
 public final class DistantHorizonsMixinPlugin implements IMixinConfigPlugin {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DistantHorizonsMixinPlugin.class);
 
-    /** Whether the installed Distant Horizons is the supported release; false when it is absent. */
-    public static final boolean SUPPORTED = detect();
+    /** Whether Distant Horizons is installed at all. */
+    public static final boolean INSTALLED = FabricLoader.getInstance().isModLoaded("distanthorizons");
 
-    /** Whether another release of Distant Horizons is installed, which draws for itself. */
-    public static final boolean UNTESTED =
-            !SUPPORTED && FabricLoader.getInstance().isModLoaded("distanthorizons");
+    /** Whether the installed Distant Horizons has render definitions, so its renderer is captured. */
+    public static final boolean RENDER_DEFINITIONS;
 
-    private static boolean detect() {
-        return FabricLoader.getInstance().getModContainer("distanthorizons").map(mod -> {
-            Version version = mod.getMetadata().getVersion();
-            boolean supported = supports(version);
-            if (!supported) {
-                LOGGER.warn("Distant Horizons {} is untested; its renderer is not captured. Where its public "
-                        + "API matches, LOD terrain is built from its public data instead, nearer and without its textures. "
-                        + "Use Distant Horizons 3.3.4 for the full LOD terrain.", version.getFriendlyString());
-            }
-            return supported;
-        }).orElse(false);
+    /** Whether the installed Distant Horizons predates render definitions, so it draws for itself. */
+    public static final boolean UNTESTED;
+
+    /** Whether the installed Distant Horizons is the release the zoom hold was written against. */
+    static final boolean ZOOM_HOOK;
+
+    static {
+        Version version = FabricLoader.getInstance().getModContainer("distanthorizons")
+                .map(mod -> mod.getMetadata().getVersion()).orElse(null);
+        RENDER_DEFINITIONS = version != null && hasRenderDefinitions(version);
+        UNTESTED = version != null && !RENDER_DEFINITIONS;
+        ZOOM_HOOK = version != null && isCompiledRelease(version);
+        if (UNTESTED) {
+            LOGGER.warn("Distant Horizons {} predates render definitions; its renderer is not captured. Where its "
+                    + "public API matches, LOD terrain is built from its public data instead, nearer and without "
+                    + "its textures. Use Distant Horizons 3.4.0 or later for the full LOD terrain.",
+                    version.getFriendlyString());
+        } else if (RENDER_DEFINITIONS && !ZOOM_HOOK) {
+            LOGGER.warn("Distant Horizons {} is untested; its LOD terrain is captured through its public render "
+                    + "API, but its zoom is not held back, so zooming in builds detail it may not keep.",
+                    version.getFriendlyString());
+        }
     }
 
-    /** Build metadata such as +26.3 does not change the supported release. */
-    static boolean supports(Version version) {
+    /** Render definitions came with 3.4.0. Build metadata such as +26.3 does not count. */
+    static boolean hasRenderDefinitions(Version version) {
+        return version instanceof SemanticVersion semantic
+                && semantic.getVersionComponentCount() >= 2
+                && (semantic.getVersionComponent(0) > 3
+                    || semantic.getVersionComponent(0) == 3 && semantic.getVersionComponent(1) >= 4);
+    }
+
+    /** The release this mod is compiled against, 3.4.0. Build metadata such as +26.3 does not count. */
+    static boolean isCompiledRelease(Version version) {
         return version instanceof SemanticVersion semantic
                 && semantic.getVersionComponentCount() == 3
                 && semantic.getVersionComponent(0) == 3
-                && semantic.getVersionComponent(1) == 3
-                && semantic.getVersionComponent(2) == 4
+                && semantic.getVersionComponent(1) == 4
+                && semantic.getVersionComponent(2) == 0
                 && semantic.getPrereleaseKey().isEmpty();
     }
 
@@ -67,7 +90,7 @@ public final class DistantHorizonsMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
-        return SUPPORTED;
+        return mixinClassName.endsWith(".CameraZoomMixin") ? ZOOM_HOOK : INSTALLED;
     }
 
     @Override

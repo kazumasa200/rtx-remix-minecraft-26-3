@@ -11,6 +11,20 @@ also part of every mod file name.
 
 ## Unreleased
 
+### Added
+
+- Distant Horizons: nearby LODs show blocks in their real shape, such as
+  torches, flowers, fences and stairs, cut out where their textures are clear,
+  and water with its lowered surface, as Distant Horizons 3.4.0 draws them (#46)
+
+### Changed
+
+- Distant Horizons: 3.4.0 or later is needed for the full LOD terrain. Its
+  terrain, textures and beacon beams are now taken through its public render
+  API, so a later release keeps working as long as that API stays. With 3.3.x,
+  LOD terrain is built from its public data instead, nearer and without its
+  textures (#46)
+
 ### Fixed
 
 - Distant Horizons: the distant beacon beams of a dimension no longer stay in
