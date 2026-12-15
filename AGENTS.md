@@ -871,8 +871,8 @@ hiding, spectator and entity-type filters, and the independent avatar/entity
 switches. The adapter reads the current replay or export editor state, discards
 hidden owners' cached poses, and leaves unseen retained parts to the usual
 frame-end retirement. Its compile-only API is loaded only for supported
-Flashback versions (0.43.6 and 0.50.0); absent or untested Flashback leaves capture unchanged, with a warning
-for an untested version. Raster frustum and distance checks are not added to
+Flashback versions (0.43.6 and later releases); absent, older or prerelease Flashback leaves capture unchanged, with a warning
+for an older or prerelease version. Raster frustum and distance checks are not added to
 Remix's sweep. Rigid occurrences retain instances
 keyed by owner, category, layer, and part; strips and beams stream transient
 meshes per frame. `OverlayComposite` paints cutout overlay layers, such as a

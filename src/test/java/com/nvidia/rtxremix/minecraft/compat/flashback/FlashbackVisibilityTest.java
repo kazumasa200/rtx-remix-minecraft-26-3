@@ -144,18 +144,18 @@ class FlashbackVisibilityTest {
         select.setAccessible(true);
         assertSame(EntityCaptureVisibility.VISIBLE, select.invoke(null, new Object[]{null}));
         assertSame(EntityCaptureVisibility.VISIBLE, select.invoke(null, Version.parse("0.43.5")));
-        assertSame(EntityCaptureVisibility.VISIBLE, select.invoke(null, Version.parse("0.43.7")));
-        assertSame(EntityCaptureVisibility.VISIBLE, select.invoke(null, Version.parse("0.50.1")));
+        assertSame(EntityCaptureVisibility.VISIBLE, select.invoke(null, Version.parse("0.50.1-beta")));
     }
 
     @ParameterizedTest
     @CsvSource({
             "0.43.6, true", "0.43.6+26.3, true",
             "0.50.0, true", "0.50.0+26.3, true",
-            "0.43.5, false", "0.43.7, false", "0.50.1, false", "1.0.0, false",
+            "0.43.7, true", "0.50.1, true", "1.0.0, true",
+            "0.43.5, false", "0.42.9, false",
             "0.43.6-beta, false", "0.50.0-rc.1, false"
     })
-    void supportsOnlyVerifiedReleases(String version, boolean supported) throws Exception {
+    void supportsReleasesFromTheFirstVerifiedOne(String version, boolean supported) throws Exception {
         assertEquals(supported, FlashbackVisibility.supports(Version.parse(version)));
     }
 

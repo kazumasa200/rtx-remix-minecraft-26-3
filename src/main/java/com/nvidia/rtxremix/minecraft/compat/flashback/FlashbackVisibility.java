@@ -22,7 +22,17 @@ import org.slf4j.LoggerFactory;
 public final class FlashbackVisibility {
     private static final Logger LOGGER = LoggerFactory.getLogger(FlashbackVisibility.class);
 
+    private static final SemanticVersion MINIMUM = minimum();
+
     private FlashbackVisibility() { }
+
+    private static SemanticVersion minimum() {
+        try {
+            return SemanticVersion.parse("0.43.6");
+        } catch (net.fabricmc.loader.api.VersionParsingException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     public static EntityCaptureVisibility create() {
         return select(FabricLoader.getInstance().getModContainer("flashback")
@@ -32,21 +42,16 @@ public final class FlashbackVisibility {
     static EntityCaptureVisibility select(Version version) {
         if (version == null) return EntityCaptureVisibility.VISIBLE;
         if (supports(version)) return Installed.create();
-        LOGGER.warn("Flashback {} is untested; skipping Remix's entity visibility integration. "
-                + "Use Flashback 0.43.6 or 0.50.0 for supported player hiding.", version.getFriendlyString());
+        LOGGER.warn("Flashback {} is older than 0.43.6 or a prerelease; skipping Remix's entity visibility integration. "
+                + "Use Flashback 0.43.6 or later for supported player hiding.", version.getFriendlyString());
         return EntityCaptureVisibility.VISIBLE;
     }
 
     static boolean supports(Version version) {
+        // 0.43.6 is the first release with the members the adapter reads; later ones keep them.
         return version instanceof SemanticVersion semantic
-                && semantic.getVersionComponentCount() == 3
-                && semantic.getVersionComponent(0) == 0
                 && semantic.getPrereleaseKey().isEmpty()
-                && switch (semantic.getVersionComponent(1)) {
-                    case 43 -> semantic.getVersionComponent(2) == 6;
-                    case 50 -> semantic.getVersionComponent(2) == 0;
-                    default -> false;
-                };
+                && semantic.compareTo((Version) MINIMUM) >= 0;
     }
 
     /** Loaded only after the version gate; no Flashback class is needed when it is absent. */

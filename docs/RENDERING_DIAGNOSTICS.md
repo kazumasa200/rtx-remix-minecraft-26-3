@@ -109,9 +109,9 @@ relaunch behavior.
 
 ## Flashback Player Visibility
 
-The optional integration supports Flashback 0.43.6 and 0.50.0 for Minecraft 26.3.
-It compiles against 0.43.6 and neither bundles nor requires Flashback. Other
-versions log a warning and skip the integration. `FlashbackVisibility` reads the editor state
+The optional integration supports Flashback 0.43.6 and later releases for Minecraft 26.3.
+It compiles against 0.43.6 and neither bundles nor requires Flashback. Older
+versions and prereleases log a warning and skip the integration. `FlashbackVisibility` reads the editor state
 selected by `EditorStateManager.getCurrent()`, including an export job's state.
 
 Player List **Hide/Show** changes a UUID set; **Hide All Spectators** and
