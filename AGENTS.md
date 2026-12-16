@@ -129,6 +129,13 @@ Other versions warn and skip those hooks; their rendering is unsupported.
 Shared glyph-page mirroring stays active, and no ImmediatelyFast option is
 changed. Version selection happens at startup, never per frame.
 
+Spatial GUI is not a dependency at all. With its Player in Front of Screen or
+Blur World Background on, it holds the local player back from the level render
+and draws it once the frame is finished, over the Remix image and with no
+shadow, so while RTX is on its own check for a shader pack answers yes
+(`compat/spatialgui/`, `rtx-remix-renderer.spatialgui.mixins.json`, named by
+string with `require = 0`) and it leaves both off, as it does under Iris (#45).
+
 Do not run Gradle while a client from the same checkout is up: staging can fail
 on locked DLLs or replace its live configuration. Stop the client or use another
 worktree. Build guards should prevent a silently wrong artifact, as the

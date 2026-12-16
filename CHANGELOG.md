@@ -11,6 +11,13 @@ also part of every mod file name.
 
 ## Unreleased
 
+### Fixed
+
+- Spatial GUI: with RTX on, your player stays in the path-traced scene while a
+  screen is open, with its shadow, instead of being drawn flat over the image.
+  Spatial GUI's Player in Front of Screen and Blur World Background then stay
+  off, as they do with a shader pack (#45)
+
 ## 0.4.0-pre.14 - 2026-12-16
 
 0.4.0-pre.13 was withdrawn within the hour of its release: with Distant

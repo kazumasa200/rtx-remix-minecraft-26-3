@@ -1,0 +1,13 @@
+{
+    "required": false,
+    "minVersion": "0.8",
+    "package": "com.nvidia.rtxremix.minecraft.compat.spatialgui.mixin",
+    "plugin": "com.nvidia.rtxremix.minecraft.compat.spatialgui.SpatialGuiMixinPlugin",
+    "compatibilityLevel": "JAVA_25",
+    "client": [
+        "ShaderCompatMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 0
+    }
+}
