@@ -298,9 +298,9 @@ final class LodMeshBuilder {
         float cz = 0f;
         for (int v = 0; v < 4; v++) {
             int at = base + v * DH_VERTEX_BYTES;
-            p[v * 3] = (data.getShort(at) & 0xFFFF) + (data.get(at + 16) & 0xFF) * SUB;
-            p[v * 3 + 1] = (data.getShort(at + 2) & 0xFFFF) + (data.get(at + 17) & 0xFF) * SUB - SINK;
-            p[v * 3 + 2] = (data.getShort(at + 4) & 0xFFFF) + (data.get(at + 18) & 0xFF) * SUB;
+            p[v * 3] = cornerBlock(data.getShort(at)) + (data.get(at + 16) & 0xFF) * SUB;
+            p[v * 3 + 1] = cornerBlock(data.getShort(at + 2)) + (data.get(at + 17) & 0xFF) * SUB - SINK;
+            p[v * 3 + 2] = cornerBlock(data.getShort(at + 4)) + (data.get(at + 18) & 0xFF) * SUB;
             cx += p[v * 3];
             cz += p[v * 3 + 2];
         }
@@ -358,6 +358,17 @@ final class LodMeshBuilder {
         }
         bucket.quad(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11],
                 nx, ny, nz, color, originX, originZ);
+    }
+
+    /**
+     * A corner's block coordinate. A section spans up to 2^15 blocks, so the LOD mod's shorts are
+     * read unsigned, but a block model's quad can reach up to a block before the section's corner,
+     * a flower offset west of it for one, and there the LOD mod writes -1: read as 65535, that
+     * corner stood 65535 blocks off and drew a streak across the view.
+     */
+    static int cornerBlock(short raw) {
+        int block = raw & 0xFFFF;
+        return block >= 0xFF00 ? block - 0x10000 : block;
     }
 
     /** One decoded quad in world block coordinates (y stays section-local). */

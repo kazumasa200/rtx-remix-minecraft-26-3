@@ -198,6 +198,25 @@ class LodMeshBuilderTest {
     }
 
     @Test
+    void aModelsQuadReachingPastTheSectionCornerStaysBesideIt() {
+        ByteBuffer dh = quads(1);
+        // A flower in the section's corner block, offset a fifth of a block west: the LOD mod
+        // writes the west corners as block -1 plus 205 / 256.
+        offsetVertex(dh, -1, 70, 0, 205, 0, 16, LodMeshBuilder.FLAG_MODEL_UV, 0, 255, 0, STONE, NORTH);
+        offsetVertex(dh, 0, 70, 0, 205, 0, 240, LodMeshBuilder.FLAG_MODEL_UV, 255, 255, 0, STONE, NORTH);
+        offsetVertex(dh, 0, 70, 0, 205, 224, 240, LodMeshBuilder.FLAG_MODEL_UV, 255, 0, 0, STONE, NORTH);
+        offsetVertex(dh, -1, 70, 0, 205, 224, 16, LodMeshBuilder.FLAG_MODEL_UV, 0, 0, 0, STONE, NORTH);
+
+        convert(dh, LodMeshBuilder.Clip.NONE, 0, 0);
+
+        assertEquals(1, ground.quads);
+        assertEquals(-1f + 205f / 256f, minLocal(ground, 0), 1e-6f, "not 65535 blocks east");
+        assertEquals(205f / 256f, maxLocal(ground, 0), 1e-6f);
+        assertEquals(-1, LodMeshBuilder.cornerBlock((short) -1));
+        assertEquals(32768, LodMeshBuilder.cornerBlock((short) 32768), "a section's far edge stays unsigned");
+    }
+
+    @Test
     void aLoweredWaterTopStandsWhereTheLodModLeftIt() {
         ByteBuffer dh = quads(1);
         // The LOD mod lowers a still water top to 14 / 16 of its block: one block down, 224 / 256 up.
