@@ -81,7 +81,7 @@ Three areas have had less attention than the rest:
 - **Other mods.** It has had limited testing alongside other mods, and a
   renderer that takes over the scene the way this one does is likely to
   conflict with anything that changes rendering or the chunk pipeline.
-  Distant Horizons 3.4.0 is the one tested companion.
+  Distant Horizons 3.4.1 is the one tested companion.
 - **A full playthrough.** Blocks, mobs, dimensions, and situations the showcase
   never reaches have had less care, and some will look wrong or run slowly.
 - **Other versions.** It targets Minecraft 26.3 only. For 1.21.1, use

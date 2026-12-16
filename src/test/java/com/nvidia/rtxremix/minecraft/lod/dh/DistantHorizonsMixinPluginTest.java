@@ -21,9 +21,9 @@ class DistantHorizonsMixinPluginTest {
 
     @Test
     void onlyTheCompiledReleaseTakesTheZoomHook() throws Exception {
-        assertTrue(DistantHorizonsMixinPlugin.isCompiledRelease(Version.parse("3.4.0")));
-        assertTrue(DistantHorizonsMixinPlugin.isCompiledRelease(Version.parse("3.4.0+26.3")));
-        for (String version : new String[] {"3.3.4", "3.4.1", "3.4.0-dev", "4.0.0", "development"}) {
+        assertTrue(DistantHorizonsMixinPlugin.isCompiledRelease(Version.parse("3.4.1")));
+        assertTrue(DistantHorizonsMixinPlugin.isCompiledRelease(Version.parse("3.4.1+26.3")));
+        for (String version : new String[] {"3.3.4", "3.4.0", "3.4.2", "3.4.1-dev", "4.0.0", "development"}) {
             assertFalse(DistantHorizonsMixinPlugin.isCompiledRelease(Version.parse(version)), version);
         }
     }

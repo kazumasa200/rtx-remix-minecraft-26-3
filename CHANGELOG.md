@@ -23,7 +23,8 @@ also part of every mod file name.
   terrain, textures and beacon beams are now taken through its public render
   API, so a later release keeps working as long as that API stays. With 3.3.x,
   LOD terrain is built from its public data instead, nearer and without its
-  textures (#46)
+  textures. 3.4.1 is the tested release: with any other, zooming in raises the
+  LOD detail at once instead of only once the zoom has been held (#46)
 
 ### Fixed
 

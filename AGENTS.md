@@ -74,13 +74,13 @@ packaged contents must agree with `NativeExtractor`. See
 for the staging inventory.
 
 Distant Horizons is an optional compile-only dependency (Modrinth Maven, never
-shipped), compiled against 3.4.0. From 3.4.0 its renderer is captured through its
+shipped), compiled against 3.4.1. From 3.4.0 its renderer is captured through its
 public render-definition API (`lod/dh/RemixRenderDefinition`, see LOD terrain below),
 which names nothing of its internals, so a later release with that API still loads.
 `DistantHorizonsMixinPlugin` tells the releases apart by version and applies the two
 hooks into its internals that the API has no switch for
 (`rtx-remix-renderer.distanthorizons.mixins.json`): the zoom hold (`CameraZoomMixin`)
-only on 3.4.0, since a mixin that no longer fits stops the game while it loads, and
+only on 3.4.1, since a mixin that no longer fits stops the game while it loads, and
 the hook that keeps Minecraft's cloud setting (`MinecraftClientWrapperMixin`) on every
 release, named by string with `require = 0`. A release before 3.4.0 whose public
 API has the major version this mod compiles against (`DhPublicApi.API_MAJOR`) gets

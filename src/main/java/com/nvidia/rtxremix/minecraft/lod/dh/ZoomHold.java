@@ -35,13 +35,15 @@ public final class ZoomHold {
     private double coneTanHalfAngle;
     private double lookDirectionX;
     private double lookDirectionZ;
+    private double maxViewDistanceInBlocks;
 
     /**
      * Takes the zoom Distant Horizons worked out this frame, a magnification of 1 meaning
-     * none, and settles the one the terrain is to follow.
+     * none, and settles the one the terrain is to follow. The cone reaches
+     * {@code maxViewDistanceInBlocks}, 0 when there is no zoom.
      */
     public void update(long now, double magnification, double coneTanHalfAngle,
-                       double lookDirectionX, double lookDirectionZ) {
+                       double lookDirectionX, double lookDirectionZ, double maxViewDistanceInBlocks) {
         if (magnification > 1.0) {
             if (!zooming) {
                 zooming = true;
@@ -54,6 +56,7 @@ public final class ZoomHold {
                 this.coneTanHalfAngle = coneTanHalfAngle;
                 this.lookDirectionX = lookDirectionX;
                 this.lookDirectionZ = lookDirectionZ;
+                this.maxViewDistanceInBlocks = maxViewDistanceInBlocks;
                 return;
             }
         } else {
@@ -66,6 +69,7 @@ public final class ZoomHold {
         this.coneTanHalfAngle = 0.0;
         this.lookDirectionX = 0.0;
         this.lookDirectionZ = 0.0;
+        this.maxViewDistanceInBlocks = 0.0;
     }
 
     public double magnification() {
@@ -82,5 +86,9 @@ public final class ZoomHold {
 
     public double lookDirectionZ() {
         return lookDirectionZ;
+    }
+
+    public double maxViewDistanceInBlocks() {
+        return maxViewDistanceInBlocks;
     }
 }

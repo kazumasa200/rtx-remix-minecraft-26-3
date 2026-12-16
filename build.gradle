@@ -215,7 +215,7 @@ dependencies {
     implementation fabricApiCoordinate
 
     // Optional at runtime: nothing names its types unless it is installed.
-    compileOnly "maven.modrinth:distanthorizons:3.4.0-26.3"
+    compileOnly "maven.modrinth:distanthorizons:3.4.1-26.3"
     compileOnly("maven.modrinth:sodium:mc26.3-0.9.2-fabric") { transitive = false }
     compileOnly("maven.modrinth:immediatelyfast:1.17.1+26.3-fabric") { transitive = false }
 
@@ -223,7 +223,7 @@ dependencies {
     compileOnly("maven.modrinth:flashback:cV1pa0YV") { transitive = false }
     testImplementation("maven.modrinth:flashback:cV1pa0YV") { transitive = false }
     // Its public API types, for the tests of the render definition's feeds.
-    testImplementation("maven.modrinth:distanthorizons:3.4.0-26.3") { transitive = false }
+    testImplementation("maven.modrinth:distanthorizons:3.4.1-26.3") { transitive = false }
 
     // Testing
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'

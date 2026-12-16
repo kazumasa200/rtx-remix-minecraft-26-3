@@ -69,13 +69,13 @@ public final class DistantHorizonsMixinPlugin implements IMixinConfigPlugin {
                     || semantic.getVersionComponent(0) == 3 && semantic.getVersionComponent(1) >= 4);
     }
 
-    /** The release this mod is compiled against, 3.4.0. Build metadata such as +26.3 does not count. */
+    /** The release this mod is compiled against, 3.4.1. Build metadata such as +26.3 does not count. */
     static boolean isCompiledRelease(Version version) {
         return version instanceof SemanticVersion semantic
                 && semantic.getVersionComponentCount() == 3
                 && semantic.getVersionComponent(0) == 3
                 && semantic.getVersionComponent(1) == 4
-                && semantic.getVersionComponent(2) == 0
+                && semantic.getVersionComponent(2) == 1
                 && semantic.getPrereleaseKey().isEmpty();
     }
 
