@@ -11,11 +11,16 @@ also part of every mod file name.
 
 ## Unreleased
 
+## 0.4.0-pre.13 - 2026-12-16
+
 ### Added
 
 - Distant Horizons: nearby LODs show blocks in their real shape, such as
   torches, flowers, fences and stairs, cut out where their textures are clear,
   and water with its lowered surface, as Distant Horizons 3.4.0 draws them (#46)
+- Flashback: players and entities hidden in Flashback's replay editor stay
+  hidden with RTX on, in reflections and shadows too, from Flashback 0.43.6 on
+  (#38, by donotbanthisaccount)
 
 ### Changed
 
@@ -38,6 +43,9 @@ also part of every mod file name.
 - With the Unbound clouds, the edges of trees and hills against the sky no
   longer flicker with white specks, most visibly under an overcast with DLSS set
   toward performance (#42)
+- The images shared with the runtime are imported as the dedicated allocations
+  they are, which Wine and Proton need: there the world was reported to show
+  upside down with no UI (upstream #100, by Sam Bourne)
 
 ## 0.4.0-pre.12 - 2026-11-29
 
