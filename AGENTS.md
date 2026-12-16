@@ -136,6 +136,24 @@ shadow, so while RTX is on its own check for a shader pack answers yes
 (`compat/spatialgui/`, `rtx-remix-renderer.spatialgui.mixins.json`, named by
 string with `require = 0`) and it leaves both off, as it does under Iris (#45).
 
+Physics Mod 3.2.8 for 26.3 is compile-only and never bundled; Physics Mod Pro
+reports the same version and ships the same renderer classes. Its conditional
+`rtx-remix-renderer.physicsmod.mixins.json` applies only to 3.2.8
+(`PhysicsModMixinPlugin`); another version warns and draws its bodies itself.
+Physics Mod draws its rigid bodies (block and mob pieces, ragdolls, its 3D
+particles) through its own pipeline into the main target, which the overlay
+layer laid over the image flat (#35). `compat/physicsmod/` keeps each model's
+packed mesh as Physics Mod uploads it (`PhysicsWorld.stageModelUpload`, after
+which it frees its CPU copy), captures every body as an owner of its own through
+the entity submitter once Physics Mod has posed them for the frame
+(`MainRenderer.prepareMainRendering`), one part per model so that a mob piece's
+layers, a villager's type, are painted into its body texture, and skips
+Physics Mod's `executeDrawCalls` while Remix draws them. A body that has moved
+less than five millimetres since it was last submitted keeps its parts
+(`RemixEntitySubmitter.keepOwner`): resubmitted every frame, the 1600 pieces of
+six TNT cost ten milliseconds a frame. Its snow, smoke, fire, ocean and liquids
+are still drawn over the image.
+
 Do not run Gradle while a client from the same checkout is up: staging can fail
 on locked DLLs or replace its live configuration. Stop the client or use another
 worktree. Build guards should prevent a silently wrong artifact, as the

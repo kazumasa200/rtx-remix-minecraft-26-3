@@ -128,6 +128,26 @@ final class RetainedEntityPartRegistry<O, V> {
         return entry != null ? entry.value : null;
     }
 
+    /**
+     * Keeps every part this owner holds through this frame as the last frame left it, when
+     * {@code live} accepts every one of them.
+     *
+     * @return false if the owner holds no parts or one that {@code live} refuses, so it has
+     *     to be submitted
+     */
+    boolean keep(O owner, Predicate<? super V> live) {
+        requireOpenFrame();
+        Map<Slot, Entry<V>> parts = owners.get(owner);
+        if (parts == null) return false;
+        for (Entry<V> entry : parts.values()) {
+            if (!live.test(entry.value)) return false;
+        }
+        for (Entry<V> entry : parts.values()) {
+            entry.lastSeenFrame = frameIndex;
+        }
+        return true;
+    }
+
     /** Retires every part this owner holds, so a partly submitted owner leaves nothing in the scene. */
     void discardOwner(O owner, Consumer<? super V> retire) {
         Map<Slot, Entry<V>> parts = owners.remove(owner);

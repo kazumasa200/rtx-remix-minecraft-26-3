@@ -1003,6 +1003,9 @@ public class RemixCapturingConsumer implements VertexConsumer {
             partBone[parts] = bone;
             partSides[parts] = null;
             partSprite[parts] = null;
+            // A vertex-written part carries its colour in its vertices; the first stands for
+            // it where a cuboid's tint is read, as when an overlay is painted into its body.
+            partTint[parts] = colors[start];
             partBlockItemLayer[parts] = EntityRenderContext.get().getBlockItemLayer();
             partCardFace[parts] = NO_VERTICES;
             partStreamed[parts] = vertexUnposed && EntityRenderContext.get().unposedVerticesStreamed();
@@ -1037,6 +1040,7 @@ public class RemixCapturingConsumer implements VertexConsumer {
         partBone[parts] = bone;
         partSides[parts] = null;
         partSprite[parts] = null;
+        partTint[parts] = colors[lastVertexIndex];
         // Streamed strip vertices never come from a baked item quad, so the
         // constants are exact.
         partBlockItemLayer[parts] = EntityRenderContext.NO_BLOCK_ITEM;

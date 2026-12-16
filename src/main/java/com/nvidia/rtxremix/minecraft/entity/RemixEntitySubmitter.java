@@ -792,6 +792,27 @@ public class RemixEntitySubmitter {
     // --- per-entity submission ---
 
     /**
+     * Keeps an owner's parts in the scene this frame exactly as last submitted, for a
+     * capture pass whose owner has not changed since. Parts sit in scene space, so it
+     * must not be used the frame the scene origin moves. Their pooled meshes count as
+     * used this frame, since the pool destroys the coldest ones past its cap.
+     *
+     * @return false if the owner holds no parts or one whose mesh has left the pool, so
+     *     it has to be submitted
+     */
+    public boolean keepOwner(Object owner) {
+        return retainedEntityParts.keep(owner, this::usePooledMesh);
+    }
+
+    private boolean usePooledMesh(RetainedEntityPart part) {
+        PooledMesh pooled = part.meshKey == null ? null : rigidMeshPool.get(part.meshKey);
+        // A part drawing a mesh built for one frame only is no pooled one, whatever its key.
+        if (pooled == null || pooled.mesh.isDeletedFast() || pooled.mesh != part.instance.getMesh()) return false;
+        pooled.lastUsedFrame = frameIndex();
+        return true;
+    }
+
+    /**
      * Submits an entity with a render-only root translation. Entity state and
      * captured rigid-part transforms remain in their authoritative positions.
      */

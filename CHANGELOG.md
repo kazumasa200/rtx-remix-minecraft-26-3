@@ -11,6 +11,14 @@ also part of every mod file name.
 
 ## Unreleased
 
+### Added
+
+- Physics Mod and Physics Mod Pro 3.2.8: block and mob pieces, ragdolls and
+  Physics Mod's 3D particles are path traced with shadows and reflections,
+  instead of being drawn flat over the image. A piece that fades out shrinks
+  away instead. Physics Mod's snow, smoke, fire, ocean and liquids are still
+  drawn over the image (#35)
+
 ### Fixed
 
 - Spatial GUI: with RTX on, your player stays in the path-traced scene while a

@@ -85,6 +85,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
@@ -810,6 +811,22 @@ public class RemixRenderer {
         entitySubmitter.beginFrame();
         blockEntityPass.capture(be, state, camera, dispatcher, entitySubmitter);
         return true;
+    }
+
+    /**
+     * The entity submitter with its frame open, for a compat pass that captures
+     * another mod's moving geometry as entities; null while Remix draws no entities,
+     * when the other mod should draw it itself.
+     */
+    public @Nullable RemixEntitySubmitter openEntityFrame() {
+        if (!initialized || remixApi == null || entitySubmitter == null) {
+            return null;
+        }
+        if (!RtxRemixMod.isRtxEnabled() || !RtxRemixMod.isEntitiesEnabled()) {
+            return null;
+        }
+        entitySubmitter.beginFrame();
+        return entitySubmitter;
     }
 
     /**

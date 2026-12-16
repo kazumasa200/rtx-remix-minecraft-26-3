@@ -222,6 +222,8 @@ dependencies {
     // Optional Flashback 0.43.6 for 26.3; never staged or bundled.
     compileOnly("maven.modrinth:flashback:cV1pa0YV") { transitive = false }
     testImplementation("maven.modrinth:flashback:cV1pa0YV") { transitive = false }
+    // Optional Physics Mod 3.2.8 for 26.3 (Fabric); Pro ships the same classes.
+    compileOnly("maven.modrinth:physicsmod:jTBmURC6") { transitive = false }
     // Its public API types, for the tests of the render definition's feeds.
     testImplementation("maven.modrinth:distanthorizons:3.4.1-26.3") { transitive = false }
 

@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -46,6 +47,34 @@ class RetainedEntityPartRegistryTest {
 
         assertEquals(List.of(first), retired);
         assertEquals(0, registry.size());
+    }
+
+    @Test
+    void aKeptOwnerKeepsEveryPartThroughTheFrameWithoutRetainingThem() {
+        RetainedEntityPartRegistry<Object, String> registry = new RetainedEntityPartRegistry<>();
+        Object owner = new Object();
+        Object absent = new Object();
+        List<String> retired = new ArrayList<>();
+
+        registry.beginFrame();
+        registry.retain(owner, 0, 0, 0, value -> true, () -> "a", retired::add);
+        registry.retain(owner, 0, 0, 1, value -> true, () -> "b", retired::add);
+        registry.endFrame(retired::add);
+
+        registry.beginFrame();
+        assertTrue(registry.keep(owner, part -> true));
+        assertFalse(registry.keep(absent, part -> true));
+        registry.endFrame(retired::add);
+        assertTrue(retired.isEmpty());
+        assertEquals(2, registry.size());
+
+        // One part the caller can no longer keep, its mesh gone, keeps none of them.
+        registry.beginFrame();
+        assertFalse(registry.keep(owner, part -> !part.equals("b")));
+        registry.endFrame(retired::add);
+        assertEquals(2, retired.size());
+        assertEquals(0, registry.size());
+        assertThrows(IllegalStateException.class, () -> registry.keep(owner, part -> true));
     }
 
     @Test
