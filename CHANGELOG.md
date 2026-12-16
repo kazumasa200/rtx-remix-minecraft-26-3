@@ -11,6 +11,15 @@ also part of every mod file name.
 
 ## Unreleased
 
+## 0.4.0-pre.14 - 2026-12-16
+
+### Fixed
+
+- Distant Horizons: long green lines no longer run across the view, most over
+  forests. A flower, grass or other block drawn off its block's centre in the
+  corner of one of the nearest LODs put a corner of its model 65535 blocks away
+  (#46)
+
 ## 0.4.0-pre.13 - 2026-12-16
 
 ### Added
