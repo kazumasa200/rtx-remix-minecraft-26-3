@@ -254,9 +254,12 @@ When another mod makes the game's projection orthographic (OrthoCamera, #34),
 the runtime cannot draw it, since it casts every primary ray from one point.
 `OrthographicView` reads the projection the camera renders with, and
 `RemixRenderer` then places the Remix camera 128 blocks behind the game's for
-each block of the view's half height, 8192 at most, with the field of view that
+each block of the view's half height, 65536 at most, with the field of view that
 spans the same extent at the game camera's plane: across a depth of that half
-height, sizes differ by under a hundredth. Seen from that far, the medium and
+height, sizes differ by under a hundredth. At 8192 at most, a view zoomed out
+over a city, a few hundred blocks tall, showed perspective (#34); at 65536 a
+float steps by 0.008 blocks, and a view 3000 blocks tall over a city showed no
+artefact of it. Seen from that far, the medium and
 the view-distance fade covered the whole scene, so the `mc.orthographic` conf
 layer takes both away and the camera medium stays clear; the lens and the
 weather, which place the scene from the game's camera, do not draw; and

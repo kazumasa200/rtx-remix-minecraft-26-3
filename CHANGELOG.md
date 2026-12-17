@@ -32,6 +32,9 @@ also part of every mod file name.
 - Unbound clouds: the sky right beside land, trees and buildings shows the
   Unbound clouds too, instead of the runtime's paler clouds, which outlined
   everything against an overcast (#42)
+- OrthoCamera: views zoomed far out keep their parallel look. The camera now
+  stands up to 65,536 blocks back instead of 8,192, so a view up to about 1,000
+  blocks tall shows no perspective (#34)
 - Spatial GUI: with RTX on, your player stays in the path-traced scene while a
   screen is open, with its shadow, instead of being drawn flat over the image.
   Spatial GUI's Player in Front of Screen and Blur World Background then stay

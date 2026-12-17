@@ -39,7 +39,7 @@ class OrthographicViewTest {
     @Test
     void aTallViewKeepsTheLargestDistance() {
         OrthographicView view = new OrthographicView();
-        view.set(new Matrix4f().setOrtho(-400.0f, 400.0f, -200.0f, 200.0f, -1000.0f, 1000.0f));
+        view.set(new Matrix4f().setOrtho(-2000.0f, 2000.0f, -1000.0f, 1000.0f, -1000.0f, 1000.0f));
 
         assertEquals(OrthographicView.MAX_DISTANCE, view.distance(), 0.0f);
     }

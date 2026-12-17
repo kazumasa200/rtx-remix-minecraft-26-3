@@ -21,8 +21,11 @@ public final class OrthographicView {
      * depth of that half height, sizes then differ by under a hundredth.
      */
     static final float DISTANCE_PER_HALF_HEIGHT = 128.0f;
-    /** Views taller than 128 blocks keep this distance and show more of the perspective. */
-    static final float MAX_DISTANCE = 8192.0f;
+    /**
+     * Views more than 1024 blocks tall keep this distance and show more of the perspective. At
+     * 8192 blocks a view zoomed out over a city, a few hundred blocks tall, already showed it (#34).
+     */
+    static final float MAX_DISTANCE = 65536.0f;
 
     private final Matrix4f projection = new Matrix4f();
     private final Matrix4f rotation = new Matrix4f();
