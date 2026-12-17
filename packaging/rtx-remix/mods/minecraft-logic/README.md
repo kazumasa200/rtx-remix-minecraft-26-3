@@ -242,6 +242,7 @@ from several places with a shared channel.
 |---|---|---:|---:|---|
 | `confs/water.conf` | Camera underwater: 0 or 1 | 20000 | 0.50 | Immediate |
 | `confs/orthographic.conf` | Another mod has made the view orthographic: 0 or 1 | 15000 | 0.50 | Immediate |
+| `confs/orthographic_camera.conf` | The same | 15001 | 0.50 | Immediate |
 | Map `zones/<name>.conf` | Distance falloff: 0 to 1 | 11500 | 0.01 | Half-second half-life |
 | `confs/zones/<name>.conf` | Distance falloff: 0 to 1 | 11000 | 0.01 | Half-second half-life |
 | Map `biomes/<biome>.conf` | Camera is in that biome: 0 or 1 | 6500 | 0.01 | Half-second half-life |
@@ -414,6 +415,15 @@ are measured from the camera, so from there they would cover the whole scene.
 both out of reach. It sits above every zone, biome, weather, and time profile,
 because a fog any of them sets would white the view out; only water is above
 it, and the mod never reports that view as underwater.
+
+That camera swings around the game's as the view turns, hundreds of blocks a
+frame, and the runtime takes a camera that moves farther than
+`rtx.uniqueObjectDistance` in a frame for a cut and drops the denoisers'
+history: the image smeared for as long as the view turned.
+`confs/orthographic_camera.conf`, full at the same time, raises that distance
+past anything a turn can move the camera. It is a file of its own so that an
+install that already has `confs/orthographic.conf`, which it keeps, still
+receives it.
 
 ### Automatic View Distance
 

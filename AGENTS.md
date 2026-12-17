@@ -266,7 +266,11 @@ weather, which place the scene from the game's camera, do not draw; and
 `ModOverlayLayer` takes that distance off the Remix depth, so other mods'
 draws still line up. Under a roof the far camera sees its top: the Nether is
 dark, as the game is without Sodium, whose raster drops a section's faces that
-turn away from the camera.
+turn away from the camera. That camera swings around the game's by hundreds of
+blocks a frame as the view turns, which the runtime took for a camera cut every
+frame, dropping the denoisers' history, so the image smeared for as long as the
+view turned (#34). The `mc.orthographic.camera` layer, a file of its own so that
+existing installs receive it, raises `rtx.uniqueObjectDistance` past any turn.
 
 **Presentation.** `gl/RemixPresentationWindow` hosts Vulkan in a child of
 Minecraft's SDL/OpenGL window by default; `-Drtxremix.presentation=parent`

@@ -149,8 +149,8 @@ public final class ConfLayerDriver {
     /**
      * The fixed layer catalog: water, automatic view distance and its LOD
      * extension and the fade mode that goes with it, volumetric settling,
-     * weather and a lightning flash, an orthographic view, and four fixed
-     * time-of-day profiles (13 rows, one per shipped conf; ConfLayerDriverTest
+     * weather and a lightning flash, an orthographic view and its camera, and four fixed
+     * time-of-day profiles (14 rows, one per shipped conf; ConfLayerDriverTest
      * cross-checks them against the shipped confs). Biome and zone layers are
      * NOT listed here: they are discovered from their conf file names at
      * acquire and reload time, so a new authored look needs no code.
@@ -181,6 +181,10 @@ public final class ConfLayerDriver {
                 LayerSource.MOD));
         table.add(new LayerSpec(LogicChannels.ORTHOGRAPHIC, "confs/orthographic.conf", 15000f, 0.5f, false,
                 LayerSource.MOD));
+        // Its own file, not a line in orthographic.conf: an install keeps the confs it has, and
+        // only a file it lacks reaches it.
+        table.add(new LayerSpec(LogicChannels.ORTHOGRAPHIC_CAMERA, "confs/orthographic_camera.conf", 15001f, 0.5f,
+                false, LayerSource.MOD));
         table.add(new LayerSpec(LogicChannels.VIEW_DISTANCE,
                 "confs/view_distance.conf", 3000f, 0.01f, false, LayerSource.MOD));
         table.add(new LayerSpec(LogicChannels.VIEW_DISTANCE_LOD,
@@ -737,6 +741,7 @@ public final class ConfLayerDriver {
 
         setTarget(LogicChannels.UNDERWATER, underwater ? 1.0f : 0.0f);
         setTarget(LogicChannels.ORTHOGRAPHIC, orthographic ? 1.0f : 0.0f);
+        setTarget(LogicChannels.ORTHOGRAPHIC_CAMERA, orthographic ? 1.0f : 0.0f);
         setTarget(LogicChannels.VIEW_DISTANCE, Math.clamp(viewDistanceStrength, 0.0f, 1.0f));
         setTarget(LogicChannels.VIEW_DISTANCE_LOD, Math.clamp(lodViewDistanceStrength, 0.0f, 1.0f));
         setTarget(LogicChannels.VIEW_DISTANCE_LOD_MODE, Math.clamp(lodViewDistanceStrength, 0.0f, 1.0f));

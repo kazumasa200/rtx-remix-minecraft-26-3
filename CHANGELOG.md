@@ -32,6 +32,10 @@ also part of every mod file name.
 - Unbound clouds: the sky right beside land, trees and buildings shows the
   Unbound clouds too, instead of the runtime's paler clouds, which outlined
   everything against an overcast (#42)
+- OrthoCamera: turning the view no longer smears the image for as long as it
+  turns. The runtime took the far camera's swing for a camera cut every frame
+  and dropped the denoiser's history; a new conf layer,
+  `confs/orthographic_camera.conf`, prevents that (#34)
 - OrthoCamera: views zoomed far out keep their parallel look. The camera now
   stands up to 65,536 blocks back instead of 8,192, so a view up to about 1,000
   blocks tall shows no perspective (#34)

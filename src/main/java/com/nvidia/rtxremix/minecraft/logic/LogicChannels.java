@@ -15,6 +15,7 @@ package com.nvidia.rtxremix.minecraft.logic;
 public final class LogicChannels {
     public static final String UNDERWATER = "mc.underwater";
     public static final String ORTHOGRAPHIC = "mc.orthographic";
+    public static final String ORTHOGRAPHIC_CAMERA = "mc.orthographic.camera";
     public static final String VIEW_DISTANCE = "mc.view_distance";
     public static final String VIEW_DISTANCE_LOD = "mc.view_distance.lod";
     public static final String VIEW_DISTANCE_LOD_MODE = "mc.view_distance.lod_mode";
