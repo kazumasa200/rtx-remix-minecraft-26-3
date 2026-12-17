@@ -21,6 +21,9 @@ also part of every mod file name.
 
 ### Fixed
 
+- Distant Horizons: glowing blocks in the nearest LODs, such as redstone lamps,
+  glowstone, lanterns, campfires and lava, show their textures as they glow,
+  instead of glowing as plain bright boxes (#46)
 - Spatial GUI: with RTX on, your player stays in the path-traced scene while a
   screen is open, with its shadow, instead of being drawn flat over the image.
   Spatial GUI's Player in Front of Screen and Blur World Background then stay

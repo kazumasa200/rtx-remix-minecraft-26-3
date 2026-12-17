@@ -72,6 +72,8 @@ public final class LodTiles {
     private float[] scales = {1f};
     /** What mesh builders read: the scales of every uploaded tile. */
     private volatile float[] published = {1f};
+    /** Counts the LOD mod's restarts of its tiles, after which a tile number may name other pixels. */
+    private volatile int restarts;
 
     LodTiles(Source source) {
         this.source = source;
@@ -98,6 +100,7 @@ public final class LodTiles {
             known = 0;
             scales = new float[] {1f};
             published = scales;
+            restarts++;
         }
         if (count <= known) return restarted;
 
@@ -121,6 +124,22 @@ public final class LodTiles {
     /** Any thread. The scales of the uploaded tiles; a tile past the end is drawn as tile 0. */
     float[] scales() {
         return published;
+    }
+
+    /** Any thread. Read with {@link #scales()}: the tiles those scales belong to. */
+    int generation() {
+        return restarts;
+    }
+
+    /**
+     * Any thread, for a tile uploaded before the caller's build began. One converted texel as
+     * red, green, blue and alpha from the high byte down: the tile's factor there over its
+     * scale, and alpha 0 where the LOD mod cuts the texel out.
+     */
+    int texel(int tile, int x, int y) {
+        int at = ((tile / TILES_PER_ROW) * TILE + y) * ROW_BYTES + ((tile % TILES_PER_ROW) * TILE + x) * 4;
+        return (pixels.get(at) & 0xFF) << 24 | (pixels.get(at + 1) & 0xFF) << 16
+                | (pixels.get(at + 2) & 0xFF) << 8 | pixels.get(at + 3) & 0xFF;
     }
 
     RemixTexture texture() {

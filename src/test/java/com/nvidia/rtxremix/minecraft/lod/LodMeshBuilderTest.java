@@ -143,6 +143,48 @@ class LodMeshBuilderTest {
     }
 
     @Test
+    void aGlowingBlockModelShowsItsTileInItsColourAndStillGlows() {
+        ByteBuffer dh = quads(2);
+        // A lantern's side in block 3, 70, 5, reading its own coordinates on tile 9 ...
+        offsetVertex(dh, 3, 70, 5, 80, 0, 80, LodMeshBuilder.FLAG_MODEL_UV, 0, 255, 9,
+                LodMeshBuilder.ILLUMINATED_MATERIAL, NORTH);
+        offsetVertex(dh, 3, 70, 5, 176, 0, 80, LodMeshBuilder.FLAG_MODEL_UV, 255, 255, 9,
+                LodMeshBuilder.ILLUMINATED_MATERIAL, NORTH);
+        offsetVertex(dh, 3, 70, 5, 176, 144, 80, LodMeshBuilder.FLAG_MODEL_UV, 255, 0, 9,
+                LodMeshBuilder.ILLUMINATED_MATERIAL, NORTH);
+        offsetVertex(dh, 3, 70, 5, 80, 144, 80, LodMeshBuilder.FLAG_MODEL_UV, 0, 0, 9,
+                LodMeshBuilder.ILLUMINATED_MATERIAL, NORTH);
+        // ... and a far glowstone top the LOD mod left untextured.
+        top(dh, 16, 17, 70, 0, 1, LodMeshBuilder.ILLUMINATED_MATERIAL, 0xF0, 0xE0, 0x90);
+        dh.flip();
+        LodGeometry geometry = LodGeometry.copyOf(List.of(dh), List.of());
+        float[] scales = new float[10];
+        java.util.Arrays.fill(scales, 1f);
+        LodGlowTiles glowTiles = new LodGlowTiles((tile, x, y) -> 0xFFFFFFFF);
+        LodMeshBuilder.Bucket tiled = new LodMeshBuilder.Bucket(scales);
+        LodMeshBuilder.Bucket lampTile = new LodMeshBuilder.Bucket(glowTiles, 0, scales);
+        lamp.textured = lampTile;
+        try {
+            LodMeshBuilder.convert(geometry, LodMeshBuilder.Clip.NONE, 0, 0, tiled, tiled, water, tiled, glow, lamp);
+
+            assertEquals(1, lampTile.quads, "the lantern shows its tile");
+            assertEquals(1, lamp.quads, "the untextured top glows in its plain colour, as before");
+            assertEquals(0, tiled.quads, "neither draws as plain ground");
+            assertEquals(0xFFFFFFFF, lampTile.vertices.getInt(32), "the slot holds the colour");
+            assertEquals(LodGlowTiles.u0(0), lampTile.vertices.getFloat(24), 1e-6f);
+            assertEquals(LodGlowTiles.v0(0) + 0.999f * LodGlowTiles.TILE_V, lampTile.vertices.getFloat(28), 1e-6f);
+            assertEquals(LodGlowTiles.boundsMin(0), lampTile.vertices.getInt(36));
+            assertEquals(LodPalette.u(0xF0E090), lamp.vertices.getFloat(24));
+            assertEquals(1, glowTiles.count());
+        } finally {
+            lamp.textured = null;
+            tiled.release();
+            lampTile.release();
+            geometry.release();
+        }
+    }
+
+    @Test
     void translucentBuffersBecomeGlassTintedByTheirHue() {
         ByteBuffer opaque = quads(1);
         top(opaque, 0, 16, 64, 0, 16, STONE, 0x50, 0x50, 0x50);

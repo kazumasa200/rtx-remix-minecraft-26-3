@@ -562,7 +562,13 @@ buffer (glass, ice) carry their colour as coordinates into a palette texture of
 every colour at five bits a channel (`LodPalette`): lava glows at the terrain's
 emission and the other glowing blocks at the LOD Light Glow setting's share of it, a fifth by default (`LodTerrain.getLampGlow`),
 and the translucent buffer is thin-walled glass tinted by the block's hue. Drawn as plain
-ground, glass stood as pale solid blocks and lava did not glow. The LOD mod
+ground, glass stood as pale solid blocks and lava did not glow. A lava or glowing quad that
+names a tile glows in a copy of that tile instead (`LodGlowTiles`): each texel the colour the
+ground's material would show there, the quad's scaled colour times the tile, copied once per
+tile, colour and generation of the LOD mod's tiles, since the runtime multiplies no vertex
+colour into emission. Mesh builders take the copies on their threads and the render thread
+uploads them before it installs the meshes that name them. From the palette alone, a lamp in
+the nearest LODs was a bright box without its texture (#46). The LOD mod
 draws an area of many blocks as one of them, so a rooftop torch became a box
 several blocks across, which at the full emission lit the roofs around and
 bloomed to white. That share holds where a cell is one block; a coarser

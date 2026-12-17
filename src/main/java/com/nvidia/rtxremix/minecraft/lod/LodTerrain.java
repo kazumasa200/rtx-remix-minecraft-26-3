@@ -186,6 +186,8 @@ public final class LodTerrain {
     private RemixMaterial groundMaterial;
     /** The LOD mod's block-face tiles, when it is installed (#25). */
     private final LodTiles tiles = CAPTURE ? new LodTiles(DistantHorizonsCompat.tiles()) : null;
+    /** The tiles of glowing blocks in their colours, so lamps and lava show their textures (#46). */
+    private final LodGlowTiles glowTiles = tiles != null ? new LodGlowTiles(tiles::texel) : null;
     private RemixMaterial tileMaterial;
     private RemixMaterial cutoutMaterial;
     private RemixTexture palette;
@@ -193,6 +195,9 @@ public final class LodTerrain {
     private RemixMaterial glowMaterial;
     /** Indexed by the LOD's detail level: 0 draws a block as one block, each level doubles it. */
     private final RemixMaterial[] lampMaterials = new RemixMaterial[32];
+    private RemixMaterial glowTileMaterial;
+    /** As {@link #lampMaterials}, for the lamps that show their tiles. */
+    private final RemixMaterial[] lampTileMaterials = new RemixMaterial[32];
     /** The sections this mod builds itself, when the LOD mod's renderer is not captured. */
     private final LodApiSections apiSections;
 
@@ -367,6 +372,8 @@ public final class LodTerrain {
         retirement.clear();
         // Every instance is gone, so the emission strength can change with the reload.
         destroyPaletteMaterials();
+        // No installed mesh names a glowing tile now; the builds queued above take them afresh.
+        if (glowTiles != null) glowTiles.reset();
     }
 
     /** Drops everything when the world goes; the next world's sections arrive afresh. */
@@ -386,6 +393,7 @@ public final class LodTerrain {
         cutoutMaterial = null;
         if (tiles != null) tiles.destroy();
         destroyPaletteMaterials();
+        if (glowTiles != null) glowTiles.destroy();
         if (palette != null && !palette.isDeleted()) palette.destroy();
         palette = null;
     }
@@ -397,9 +405,14 @@ public final class LodTerrain {
             RemixMaterial lamp = lampMaterials[level];
             if (lamp != null && !lamp.isDeleted()) lamp.destroy();
             lampMaterials[level] = null;
+            RemixMaterial lampTile = lampTileMaterials[level];
+            if (lampTile != null && !lampTile.isDeleted()) lampTile.destroy();
+            lampTileMaterials[level] = null;
         }
+        if (glowTileMaterial != null && !glowTileMaterial.isDeleted()) glowTileMaterial.destroy();
         glassMaterial = null;
         glowMaterial = null;
+        glowTileMaterial = null;
     }
 
     private void setCapturing(boolean on) {
@@ -421,6 +434,7 @@ public final class LodTerrain {
             boxes.clear(retirement);
             // Nothing drains the queue while stopped, so the scene must lose them now.
             retirement.clear();
+            if (glowTiles != null) glowTiles.reset();
         }
         LOGGER.info("LOD terrain capture {}", on ? "started" : "stopped");
         // Starting asks the mod to rebuild every section so the copies arrive;
@@ -710,11 +724,14 @@ public final class LodTerrain {
         RemixMaterial ground = tiled != null ? tiled : groundMaterial();
         // Read once: a build sees the tiles uploaded before it began, and its quads name no other.
         float[] tileScales = tiled != null ? tiles.scales() : null;
+        int tileGeneration = tiled != null ? tiles.generation() : 0;
         RemixMaterial cutout = tiled != null ? cutoutMaterial() : null;
         RemixMaterial water = textures != null ? textures.getWaterSurfaceMaterial() : null;
         if (ground == null) return;
         RemixMaterial glass = glassMaterial();
         RemixMaterial glow = textures != null ? glowMaterial(textures.terrainEmissionIntensity()) : null;
+        RemixMaterial glowTile = textures != null && tiled != null
+                ? glowTileMaterial(textures.terrainEmissionIntensity()) : null;
 
         while (buildsInFlight < MAX_BUILDS_IN_FLIGHT && !buildQueue.isEmpty()) {
             LodSection section = buildQueue.poll();
@@ -733,13 +750,16 @@ public final class LodTerrain {
             long signature = buildClip.signature(section.minX, section.minZ, section.width);
             RemixMaterial lamp = textures != null
                     ? lampMaterial(textures.terrainEmissionIntensity(), section) : null;
+            RemixMaterial lampTile = textures != null && tiled != null
+                    ? lampTileMaterial(textures.terrainEmissionIntensity(), section) : null;
             buildsInFlight++;
             builder.execute(() -> {
                 RemixMesh mesh = null;
                 Throwable failure = null;
                 try {
                     mesh = LodMeshBuilder.build(geometry, buildClip, section.minX, section.minZ,
-                            ground, tileScales, cutout, water, glass, glow, lamp);
+                            ground, tileScales, cutout, water, glass, glow, lamp,
+                            glowTiles, tileGeneration, glowTile, lampTile);
                 } catch (Throwable t) {
                     failure = t;
                 } finally {
@@ -760,6 +780,8 @@ public final class LodTerrain {
                 LOGGER.error("LOD mesh build failed at {}, {}", section.minX, section.minZ, result.failure());
                 continue;
             }
+            // The glowing tiles a build took are uploaded before its mesh draws.
+            if (glowTiles != null) glowTiles.flush(api);
             // A build overtaken by a newer request still stands nearer the truth than what it
             // replaces, and the newer one follows from the queue; dropped, sections next to
             // chunks that kept loading never finished.
@@ -984,6 +1006,52 @@ public final class LodTerrain {
         lamp = paletteGlow(intensity * lampGlow / ((float) cell * cell), "lamp");
         lampMaterials[level] = lamp;
         return lamp;
+    }
+
+    /** Lava that shows its tile, at the terrain's emission. */
+    private RemixMaterial glowTileMaterial(float intensity) {
+        if (glowTileMaterial != null && !glowTileMaterial.isDeleted()) return glowTileMaterial;
+        glowTileMaterial = tiledGlow(intensity, "glowing tile");
+        return glowTileMaterial;
+    }
+
+    /** {@link #lampMaterial}, for a lamp that shows its tile: the same strength over its texture. */
+    private RemixMaterial lampTileMaterial(float intensity, LodSection section) {
+        int cell = lampFade ? section.blocksPerCell() : 1;
+        int level = Math.min(lampTileMaterials.length - 1, Integer.numberOfTrailingZeros(cell));
+        RemixMaterial lamp = lampTileMaterials[level];
+        if (lamp != null && !lamp.isDeleted()) return lamp;
+        lamp = tiledGlow(intensity * lampGlow / ((float) cell * cell), "lamp tile");
+        lampTileMaterials[level] = lamp;
+        return lamp;
+    }
+
+    /**
+     * Glows in the colours of a {@link LodGlowTiles} slot, cut out where the tile is clear as the
+     * LOD mod cuts a block model's quads: a lantern's frame and chain stand around its light.
+     */
+    private RemixMaterial tiledGlow(float intensity, String name) {
+        RemixTexture texture = glowTiles != null ? glowTiles.texture() : null;
+        if (texture == null) return null;
+        try {
+            MaterialInfo info = MaterialInfo.builder()
+                    .albedoTexture(texture.getHandle())
+                    .emissiveTexture(texture.getHandle())
+                    .emissiveIntensity(intensity)
+                    .filterMode(0)
+                    .opaqueExt(MaterialInfoOpaqueEXT.builder()
+                            .albedoConstant(1f, 1f, 1f)
+                            .roughnessConstant(0.9f)
+                            .metallicConstant(0f)
+                            .alphaTestType(4)
+                            .alphaReferenceValue(LodTiles.CUTOUT_ALPHA_REFERENCE)
+                            .build())
+                    .build();
+            return RemixMaterialStore.get().create(new RemixMaterial(info, List.of(texture), null));
+        } catch (RuntimeException e) {
+            LOGGER.error("Failed to create the LOD {} material", name, e);
+            return null;
+        }
     }
 
     private RemixMaterial paletteGlow(float intensity, String name) {

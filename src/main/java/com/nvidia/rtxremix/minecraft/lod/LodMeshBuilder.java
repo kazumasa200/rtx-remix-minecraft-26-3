@@ -192,27 +192,40 @@ final class LodMeshBuilder {
      * which draws those quads as plain ground. Lava takes {@code glow}, every
      * other block that gives off light {@code lamp}. {@code cutout}, the tiles
      * cut out where clear, takes the quads that use their own texture
-     * coordinates; without it, or without tiles, they draw as ground.
+     * coordinates; without it, or without tiles, they draw as ground. With {@code glowTiles},
+     * a lava or lamp quad that names a tile takes {@code glowTile} or {@code lampTile}, which
+     * show its tile in its colour as they glow (#46); without, it glows in its plain colour.
      */
     static RemixMesh build(LodGeometry geometry, Clip clip, int originX, int originZ,
                            RemixMaterial solid, float[] tileScales, RemixMaterial cutout, RemixMaterial water,
-                           RemixMaterial glass, RemixMaterial glow, RemixMaterial lamp) {
+                           RemixMaterial glass, RemixMaterial glow, RemixMaterial lamp,
+                           LodGlowTiles glowTiles, int tileGeneration, RemixMaterial glowTile,
+                           RemixMaterial lampTile) {
         Bucket ground = tileScales != null ? new Bucket(tileScales) : new Bucket(Paint.VERTEX);
         Bucket cutoutBucket = tileScales != null && cutout != null ? new Bucket(tileScales) : ground;
         Bucket waterBucket = water != null ? new Bucket(Paint.WATER) : ground;
         Bucket glassBucket = glass != null ? new Bucket(Paint.GLASS) : ground;
         Bucket glowBucket = glow != null ? new Bucket(Paint.PALETTE) : ground;
         Bucket lampBucket = lamp != null ? new Bucket(Paint.PALETTE) : ground;
+        boolean glowsTiled = glowTiles != null && tileScales != null;
+        Bucket glowTileBucket = glowsTiled && glowTile != null && glowBucket != ground
+                ? new Bucket(glowTiles, tileGeneration, tileScales) : null;
+        Bucket lampTileBucket = glowsTiled && lampTile != null && lampBucket != ground
+                ? new Bucket(glowTiles, tileGeneration, tileScales) : null;
+        glowBucket.textured = glowTileBucket;
+        lampBucket.textured = lampTileBucket;
         try {
             convert(geometry, clip, originX, originZ, ground, cutoutBucket, waterBucket, glassBucket, glowBucket,
                     lampBucket);
-            List<RemixMeshSurface> surfaces = new ArrayList<>(6);
+            List<RemixMeshSurface> surfaces = new ArrayList<>(8);
             ground.addSurface(surfaces, solid);
             if (cutoutBucket != ground) cutoutBucket.addSurface(surfaces, cutout);
             if (waterBucket != ground) waterBucket.addSurface(surfaces, water);
             if (glassBucket != ground) glassBucket.addSurface(surfaces, glass);
             if (glowBucket != ground) glowBucket.addSurface(surfaces, glow);
             if (lampBucket != ground) lampBucket.addSurface(surfaces, lamp);
+            if (glowTileBucket != null) glowTileBucket.addSurface(surfaces, glowTile);
+            if (lampTileBucket != null) lampTileBucket.addSurface(surfaces, lampTile);
             return surfaces.isEmpty() ? null : new RemixMesh(surfaces.toArray(new RemixMeshSurface[0]));
         } finally {
             ground.release();
@@ -221,6 +234,8 @@ final class LodMeshBuilder {
             glassBucket.release();
             glowBucket.release();
             lampBucket.release();
+            if (glowTileBucket != null) glowTileBucket.release();
+            if (lampTileBucket != null) lampTileBucket.release();
         }
     }
 
@@ -270,6 +285,18 @@ final class LodMeshBuilder {
                 bucket = ground;
             }
             if (ownUv && bucket == ground) bucket = cutout;
+            if (bucket.textured != null && tile > 0) {
+                // A glowing block with a tile shows it in its colour, as the LOD mod draws it.
+                Bucket textured = bucket.textured;
+                int usable = LodTiles.usable(tile, textured.tileScales);
+                int slot = usable > 0 ? textured.glowTiles.slot(textured.tileGeneration, usable, color,
+                        textured.tileScales[usable], ownUv) : -1;
+                if (slot >= 0) {
+                    bucket = textured;
+                    tile = slot;
+                    color = WHITE;
+                }
+            }
             if (bucket.paint == Paint.GLASS) color = LodPalette.glassTint(color);
             if (bucket.paint == Paint.TILE) {
                 tile = LodTiles.usable(tile, bucket.tileScales);
@@ -329,9 +356,11 @@ final class LodMeshBuilder {
             nz *= sign / length;
         }
 
-        if (bucket.paint == Paint.TILE) {
-            float u0 = LodTiles.u0(tile);
-            float v0 = LodTiles.v0(tile);
+        if (bucket.tiled()) {
+            float u0 = bucket.u0(tile);
+            float v0 = bucket.v0(tile);
+            float tileU = bucket.tileU();
+            float tileV = bucket.tileV();
             float[] uv = bucket.cornerUvs(tile);
             for (int v = 0; v < 4; v++) {
                 float s;
@@ -352,8 +381,8 @@ final class LodMeshBuilder {
                         default -> { s = -z; t = -y; }
                     }
                 }
-                uv[v * 2] = u0 + s * LodTiles.TILE_U;
-                uv[v * 2 + 1] = v0 + t * LodTiles.TILE_V;
+                uv[v * 2] = u0 + s * tileU;
+                uv[v * 2 + 1] = v0 + t * tileV;
             }
         }
         bucket.quad(p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11],
@@ -443,7 +472,7 @@ final class LodMeshBuilder {
         float sink = bucket.water ? SINK + WATER_SINK : SINK;
         float ly0 = q.y0 - sink;
         float ly1 = q.y1 - sink;
-        if (bucket.paint == Paint.TILE) bucket.tileCorners(q.face, q.tile, x0 - originX, x1 - originX,
+        if (bucket.tiled()) bucket.tileCorners(q.face, q.tile, x0 - originX, x1 - originX,
                 q.y0, q.y1, z0 - originZ, z1 - originZ);
         switch (q.face) {
             case DOWN, UP -> bucket.quad(lx0, ly0, lz0, lx1, ly0, lz0, lx1, ly0, lz1, lx0, ly0, lz1,
@@ -466,7 +495,9 @@ final class LodMeshBuilder {
         /** The {@link LodPalette} texel of the colour's glass tint, read as transmittance. */
         GLASS,
         /** The quad's {@link LodTiles} tile, repeated once a block, under its scaled vertex colour. */
-        TILE
+        TILE,
+        /** The quad's {@link LodGlowTiles} slot, its tile in its colour, repeated once a block. */
+        GLOW_TILE
     }
 
     /** Growable vertex and index data for one surface, from {@link DirectBufferPool}. */
@@ -475,6 +506,11 @@ final class LodMeshBuilder {
         final boolean water;
         /** For {@link Paint#TILE}: the scales of the tiles uploaded when the build began. */
         final float[] tileScales;
+        /** For {@link Paint#GLOW_TILE}: where the slots live, and the generation of the tiles read. */
+        final LodGlowTiles glowTiles;
+        final int tileGeneration;
+        /** For a glowing bucket: where its quads that name a tile go instead, or null. */
+        Bucket textured;
         /** For {@link Paint#TILE}: the next quad's corner coordinates and its tile's bounds. */
         private final float[] tileUvs = new float[8];
         /** Scratch for a quad emitted by its corners. */
@@ -489,12 +525,53 @@ final class LodMeshBuilder {
             this.paint = paint;
             this.water = paint == Paint.WATER;
             this.tileScales = null;
+            this.glowTiles = null;
+            this.tileGeneration = 0;
         }
 
         Bucket(float[] tileScales) {
             this.paint = Paint.TILE;
             this.water = false;
             this.tileScales = tileScales;
+            this.glowTiles = null;
+            this.tileGeneration = 0;
+        }
+
+        Bucket(LodGlowTiles glowTiles, int tileGeneration, float[] tileScales) {
+            this.paint = Paint.GLOW_TILE;
+            this.water = false;
+            this.tileScales = tileScales;
+            this.glowTiles = glowTiles;
+            this.tileGeneration = tileGeneration;
+        }
+
+        /** Whether quads read a tile or a slot: their coordinates repeat it once a block. */
+        boolean tiled() {
+            return paint == Paint.TILE || paint == Paint.GLOW_TILE;
+        }
+
+        float u0(int tile) {
+            return paint == Paint.GLOW_TILE ? LodGlowTiles.u0(tile) : LodTiles.u0(tile);
+        }
+
+        float v0(int tile) {
+            return paint == Paint.GLOW_TILE ? LodGlowTiles.v0(tile) : LodTiles.v0(tile);
+        }
+
+        float tileU() {
+            return paint == Paint.GLOW_TILE ? LodGlowTiles.TILE_U : LodTiles.TILE_U;
+        }
+
+        float tileV() {
+            return paint == Paint.GLOW_TILE ? LodGlowTiles.TILE_V : LodTiles.TILE_V;
+        }
+
+        private int boundsMin(int tile) {
+            return paint == Paint.GLOW_TILE ? LodGlowTiles.boundsMin(tile) : LodTiles.boundsMin(tile);
+        }
+
+        private int boundsMax(int tile) {
+            return paint == Paint.GLOW_TILE ? LodGlowTiles.boundsMax(tile) : LodTiles.boundsMax(tile);
         }
 
         /**
@@ -504,10 +581,12 @@ final class LodMeshBuilder {
          * section origin, which repeat the tile as world coordinates would.
          */
         void tileCorners(int face, int tile, int x0, int x1, int y0, int y1, int z0, int z1) {
-            float u0 = LodTiles.u0(tile);
-            float v0 = LodTiles.v0(tile);
-            tileBoundsMin = LodTiles.boundsMin(tile);
-            tileBoundsMax = LodTiles.boundsMax(tile);
+            float u0 = u0(tile);
+            float v0 = v0(tile);
+            float tileU = tileU();
+            float tileV = tileV();
+            tileBoundsMin = boundsMin(tile);
+            tileBoundsMax = boundsMax(tile);
             for (int corner = 0; corner < 4; corner++) {
                 boolean second = corner == 1 || corner == 2;
                 boolean upper = corner >= 2;
@@ -521,15 +600,15 @@ final class LodMeshBuilder {
                     case WEST -> { s = second ? z1 : z0; t = -(upper ? y1 : y0); }
                     default -> { s = -(second ? z1 : z0); t = -(upper ? y1 : y0); }
                 }
-                tileUvs[corner * 2] = u0 + s * LodTiles.TILE_U;
-                tileUvs[corner * 2 + 1] = v0 + t * LodTiles.TILE_V;
+                tileUvs[corner * 2] = u0 + s * tileU;
+                tileUvs[corner * 2 + 1] = v0 + t * tileV;
             }
         }
 
-        /** For {@link Paint#TILE}: takes the next quad's tile; the caller fills the corner coordinates returned. */
+        /** For a tiled paint: takes the next quad's tile; the caller fills the corner coordinates returned. */
         float[] cornerUvs(int tile) {
-            tileBoundsMin = LodTiles.boundsMin(tile);
-            tileBoundsMax = LodTiles.boundsMax(tile);
+            tileBoundsMin = boundsMin(tile);
+            tileBoundsMax = boundsMax(tile);
             return tileUvs;
         }
 
@@ -581,14 +660,14 @@ final class LodMeshBuilder {
                     vertices.putFloat(at + 24, 0.5f);
                     vertices.putFloat(at + 28, 0.5f);
                 }
-                case TILE -> {
+                case TILE, GLOW_TILE -> {
                     vertices.putFloat(at + 24, tileUvs[corner * 2]);
                     vertices.putFloat(at + 28, tileUvs[corner * 2 + 1]);
                 }
             }
             vertices.putInt(at + 32, paint == Paint.PALETTE || paint == Paint.GLASS ? WHITE : color);
-            vertices.putInt(at + 36, water ? WATER_BOUNDS_MIN : paint == Paint.TILE ? tileBoundsMin : NO_BOUNDS);
-            vertices.putInt(at + 40, water ? WATER_BOUNDS_MAX : paint == Paint.TILE ? tileBoundsMax : NO_BOUNDS);
+            vertices.putInt(at + 36, water ? WATER_BOUNDS_MIN : tiled() ? tileBoundsMin : NO_BOUNDS);
+            vertices.putInt(at + 40, water ? WATER_BOUNDS_MAX : tiled() ? tileBoundsMax : NO_BOUNDS);
             for (int pad = 44; pad < STRIDE; pad += 4) vertices.putInt(at + pad, 0);
         }
 
@@ -614,7 +693,7 @@ final class LodMeshBuilder {
             RemixMeshSurface surface = new RemixMeshSurface(material)
                     .setVertexData(vertices, quads * 4)
                     .setIndexData(indices, quads * 6);
-            if (water || paint == Paint.TILE) surface.setFlags(MeshInfoSurfaceTriangles.TEXCOORD_BOUNDS);
+            if (water || tiled()) surface.setFlags(MeshInfoSurfaceTriangles.TEXCOORD_BOUNDS);
             surfaces.add(surface);
             vertices = null;
             indices = null;
