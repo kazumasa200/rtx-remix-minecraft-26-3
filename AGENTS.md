@@ -994,8 +994,16 @@ origin, and a light undrawn for 240 frames sleeps again (`ChunkManager.sleepIdle
 `Chunk.LightsAwake`). Registering costs no native call, so the light budget's
 call cap leaves it to the time budget and a city's lights are all known within
 seconds. Culling applies the column Chebyshev box and the
-section connectivity flood in `TerrainState`, then a power-aware reach test with
-hysteresis. When more lights pass than `ChunkManager.MAX_DRAWN_LIGHTS`, the next
+section connectivity flood in `TerrainState`, then a power-aware reach test. A light
+does not go out at once at either edge: it fades in eight steps over the last fifth of
+its reach and over the last 24 blocks before the light cull distance, where its column
+is dropped, each step a rebuild of its native light under its hash, at most 64 a frame
+dimming and 192 brightening, since a light left dim as the camera nears shows and one left
+bright as it recedes does not (`TerrainLight.drawLevel`, `Chunk.LightsFaded`, which also
+counts the rebuilds after the scene origin moves). Cut off whole, every lamp's pool of
+light went out as the camera passed a distance, most plainly at Minecraft's render
+distance beside Distant Horizons' terrain, whose lamps only glow (#46).
+When more lights pass than `ChunkManager.MAX_DRAWN_LIGHTS`, the next
 frames raise the reach test's weight floor for every light alike until the
 count fits, and skip unread any section no light could pass: the runtime drops
 every light past 65,535, and its sampler draws candidates evenly from the whole

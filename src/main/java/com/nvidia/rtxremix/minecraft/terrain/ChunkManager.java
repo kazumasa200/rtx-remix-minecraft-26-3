@@ -154,6 +154,12 @@ public class ChunkManager {
      * to wake; they light up over half a second instead of stalling one frame on them all.
      */
     private static final int MAX_LIGHT_WAKES_PER_FRAME = 128;
+    /**
+     * Drawn lights built again per frame at a new fade step; the rest keep theirs a frame longer.
+     * Brightening has three times the share, so a city flown into fast does not light up dim.
+     */
+    private static final int MAX_LIGHT_FADES_PER_FRAME = 64;
+    private static final int MAX_LIGHT_BRIGHTENS_PER_FRAME = 3 * MAX_LIGHT_FADES_PER_FRAME;
     /** Frames a light goes undrawn before it sleeps, so one at the edge of reach is not built over and over. */
     private static final int LIGHT_SLEEP_AFTER_FRAMES = 240;
     private static final int LIGHT_SLEEP_CHECKS_PER_FRAME = 256;
@@ -313,7 +319,8 @@ public class ChunkManager {
             if (record == null || record.light != mutation.existing()) return;
             LightEntry incoming = mutation.incoming();
             BlockLightRadiance radiance = blockLightRadiance(incoming, textures);
-            LightInfo info = buildBlockLightInfo(incoming, radiance);
+            // At the step the draw loop faded it to; the reach is judged on its whole power.
+            LightInfo info = buildBlockLightInfo(incoming, radiance.times(record.fadeLevel()));
             RemixLightStore.get().update(mutation.existing(), info);
             record.place(incoming, LightPower.of(incoming, radiance.r(), radiance.g(), radiance.b()));
             maxTerrainLightPower = Math.max(maxTerrainLightPower, record.power());
@@ -379,7 +386,8 @@ public class ChunkManager {
                 Integer applied = entry.lightFingerprints().get(target.key());
                 if (applied == null || applied != fingerprint) {
                     BlockLightRadiance radiance = blockLightRadiance(source, textures);
-                    RemixLightStore.get().update(record.light, buildBlockLightInfo(source, radiance));
+                    RemixLightStore.get().update(record.light,
+                            buildBlockLightInfo(source, radiance.times(record.fadeLevel())));
                     record.place(source, LightPower.of(source, radiance.r(), radiance.g(), radiance.b()));
                     maxTerrainLightPower = Math.max(maxTerrainLightPower, record.power());
                     entry.lightFingerprints().put(target.key(), fingerprint);
@@ -597,7 +605,7 @@ public class ChunkManager {
     }
 
     private int cntRemixMeshes, cntRemixInstances, cntRemixMaterials;
-    private int cntCap = -1, cntLightsCulled, cntLightsDrawn, cntLightsAwake, cntLightsBeyondReach, cntReachable, cntWorkerMem, cntPooledDirectMB,
+    private int cntCap = -1, cntLightsCulled, cntLightsDrawn, cntLightsAwake, cntLightsFaded, cntLightsBeyondReach, cntReachable, cntWorkerMem, cntPooledDirectMB,
             cntBucketGrows, cntBucketGrowKB, cntDroppedQuads, cntPendingBuilds, cntPendingMeshMB, cntCaptureQueue,
             cntCaptureQueueMB, cntCaptureBackpressure, cntCaptureEvicted, cntLightRebuildsSkipped, cntPacedChunks,
             cntPacedBacklog, cntChunkApplyUs, cntPacedUnloads, cntPacedUnloadBacklog, cntChunkUnloadUs,
@@ -807,6 +815,7 @@ public class ChunkManager {
                 cntLightsCulled = timer.registerCounter("Chunk.LightsCulled");
                 cntLightsDrawn = timer.registerCounter("Chunk.LightsDrawn");
                 cntLightsAwake = timer.registerCounter("Chunk.LightsAwake");
+                cntLightsFaded = timer.registerCounter("Chunk.LightsFaded");
                 cntLightsBeyondReach = timer.registerCounter("Chunk.LightsBeyondReach");
                 cntReachable = timer.registerCounter("Chunk.Reachable");
                 cntFloodIncrementalUs = timer.registerCounter("Chunk.FloodIncrementalUs");
@@ -1290,7 +1299,14 @@ public class ChunkManager {
     }
 
     /** Linear RGB radiance after every multiplier, shared by the native light and its power. */
-    private record BlockLightRadiance(float r, float g, float b) {}
+    private record BlockLightRadiance(float r, float g, float b) {
+        /** This radiance at a light's fade step, {@link TerrainLight#FADE_LEVELS} being whole. */
+        BlockLightRadiance times(int fadeLevel) {
+            if (fadeLevel >= TerrainLight.FADE_LEVELS) return this;
+            float share = fadeLevel / (float) TerrainLight.FADE_LEVELS;
+            return new BlockLightRadiance(r * share, g * share, b * share);
+        }
+    }
 
     private static BlockLightRadiance blockLightRadiance(LightEntry entry, BlockTextureManager tex) {
         float[] blockColor = (tex != null)
@@ -2073,6 +2089,7 @@ public class ChunkManager {
         int lightsDrawn = 0;
         int lightsBeyondReach = 0;
         int lightsWoken = 0;
+        int lightsFaded = 0;
 
         try (ProfileScope traversalScope = ProfileScope.begin("draw traversal")) {
             // Remix keeps a scene instance until it is explicitly removed, and every terrain
@@ -2096,6 +2113,7 @@ public class ChunkManager {
             }
 
             float threshold = Math.max(lightReachThreshold, budgetThreshold);
+            double cullBlocks = terrain.getLightCullBlocks();
             for (TerrainState.ChunkColumn column : terrain.columns()) {
                 if (!terrain.isColumnWithinLightCullRange(column.cx, column.cz)) {
                     lightsCulled += column.lightCount();
@@ -2120,7 +2138,8 @@ public class ChunkManager {
                     List<TerrainLight> lights = entry.lightEntries();
                     for (int lightIndex = 0; lightIndex < lights.size(); lightIndex++) {
                         TerrainLight light = lights.get(lightIndex);
-                        if (light.shouldDraw(cam.x, cam.y, cam.z, threshold, terrainFrame)) {
+                        int level = light.drawLevel(cam.x, cam.y, cam.z, threshold, cullBlocks, terrainFrame);
+                        if (level > 0) {
                             // A light's position is fixed in scene space when it is built, and the
                             // runtime cannot move one, so it is built again once the origin has moved;
                             // only the lights drawn pay, the rest when they are next drawn.
@@ -2128,15 +2147,23 @@ public class ChunkManager {
                             if (light.light.isAsleepFast()) {
                                 // Past the frame's share it waits for the next and is drawn then.
                                 if (source == null || lightsWoken >= MAX_LIGHT_WAKES_PER_FRAME) continue;
-                                BlockLightRadiance radiance = blockLightRadiance(source, textures);
+                                BlockLightRadiance radiance = blockLightRadiance(source, textures).times(level);
                                 RemixLightStore.get().wake(light.light, buildBlockLightInfo(source, radiance));
                                 light.place(source, light.power());
+                                light.builtAt(level);
                                 awakeLights.add(light);
                                 lightsWoken++;
-                            } else if (source != null && light.behindOrigin()) {
-                                BlockLightRadiance radiance = blockLightRadiance(source, textures);
+                            } else if (source != null && (light.behindOrigin() || level != light.fadeLevel()
+                                    && lightsFaded < (level > light.fadeLevel()
+                                    ? MAX_LIGHT_BRIGHTENS_PER_FRAME : MAX_LIGHT_FADES_PER_FRAME))) {
+                                // Past the frame's share it keeps its step a frame longer. A light
+                                // the camera nears is brightened first: one left dim as it came
+                                // into reach shows, one a little bright as it goes out does not.
+                                BlockLightRadiance radiance = blockLightRadiance(source, textures).times(level);
                                 RemixLightStore.get().update(light.light, buildBlockLightInfo(source, radiance));
                                 light.place(source, light.power());
+                                light.builtAt(level);
+                                lightsFaded++;
                             }
                             light.light.drawFast(api);
                             light.offerFlare(cam.x, cam.y, cam.z);
@@ -2152,6 +2179,7 @@ public class ChunkManager {
         budgetThreshold = nextBudgetThreshold(budgetThreshold, lightReachThreshold, lightsDrawn, MAX_DRAWN_LIGHTS);
         sleepIdleLights();
         t.count(cntLightsAwake, awakeLights.size());
+        t.count(cntLightsFaded, lightsFaded);
 
         t.count(cntLightsCulled, lightsCulled);
         t.count(cntLightsDrawn, lightsDrawn);

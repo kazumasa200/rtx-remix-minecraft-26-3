@@ -101,8 +101,8 @@ class ChunkManagerLightCullDistanceTest {
             Field frame = ChunkManager.class.getDeclaredField("terrainFrame");
             frame.setAccessible(true);
             frame.setLong(manager, 7L);
-            drawn.shouldDraw(0, 0, 0, 0f, 7L);
-            skipped.shouldDraw(500, 0, 0, Float.MAX_VALUE, 7L);
+            drawn.drawLevel(0, 0, 0, 0f, 1.0e6, 7L);
+            skipped.drawLevel(500, 0, 0, Float.MAX_VALUE, 1.0e6, 7L);
 
             List<ChunkManager.LightRuleStats> stats = manager.lightStatsByRule();
             assertEquals(2, stats.size());

@@ -24,6 +24,11 @@ also part of every mod file name.
 - Distant Horizons: glowing blocks in the nearest LODs, such as redstone lamps,
   glowstone, lanterns, campfires and lava, show their textures as they glow,
   instead of glowing as plain bright boxes (#46)
+- Block lights fade out over the last part of their reach and before the light
+  cull distance instead of going out at once, so the light on the ground around
+  a lamp no longer cuts off as you move away from it, most plainly at
+  Minecraft's render distance beside Distant Horizons' terrain, whose lamps
+  only glow (#46)
 - Spatial GUI: with RTX on, your player stays in the path-traced scene while a
   screen is open, with its shadow, instead of being drawn flat over the image.
   Spatial GUI's Player in Front of Screen and Blur World Background then stay

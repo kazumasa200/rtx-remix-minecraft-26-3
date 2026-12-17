@@ -47,12 +47,11 @@ class LightBudgetTest {
     void aSectionIsSkippedOnlyWhenNoLightInItCouldBeDrawn() {
         float torch = LightPower.torchReference();
         float threshold = TerrainLight.thresholdFor(48);
-        // A torch drawn last frame stays drawn out to 48 * sqrt(1.5) = 58.8 blocks.
+        // A torch fades out by its reach, 48 blocks, and is drawn until then.
         TerrainLight drawn = new TerrainLight(new RemixLight(null, null));
         drawn.place(0f, 0f, 0f, torch);
-        assertTrue(drawn.shouldDraw(47, 0, 0, threshold, 1));
-        assertTrue(drawn.shouldDraw(58, 0, 0, threshold, 2));
-        assertTrue(TerrainLight.mayDraw(58.0 * 58.0, torch, threshold));
-        assertFalse(TerrainLight.mayDraw(60.0 * 60.0, torch, threshold));
+        assertTrue(drawn.drawLevel(47, 0, 0, threshold, 1.0e6, 1) > 0);
+        assertTrue(TerrainLight.mayDraw(47.0 * 47.0, torch, threshold));
+        assertFalse(TerrainLight.mayDraw(49.0 * 49.0, torch, threshold));
     }
 }
