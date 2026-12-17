@@ -730,8 +730,11 @@ a thin flower, which the upscaler redraws every frame. The clouds in front of
 the land and their shadow are laid on the land's share of such a pixel whatever
 this frame's depth says of it, the shadow as deep as on the land around
 (`shadeBesideLand`); laid on only in the frames the depth read land, they
-flickered as white specks along treetops against an overcast (#42). Haze fades
-land toward the sky the image
+flickered as white specks along treetops against an overcast (#42). The marched
+clouds replace the dome's over the sky's share of such a pixel as well, by what they
+do to the open sky beside it in the image (`skyBeside`); left as the dome showed it,
+that share outlined everything against an overcast in the dome's paler clouds (#42).
+Haze fades land toward the sky the image
 shows at the land's own height, kept per band of elevation, times how each
 screen column's sky differs from its band where the column was read. A band's
 trust falls while it shows no sky and climbs back while it does, and readers

@@ -29,6 +29,9 @@ also part of every mod file name.
   a lamp no longer cuts off as you move away from it, most plainly at
   Minecraft's render distance beside Distant Horizons' terrain, whose lamps
   only glow (#46)
+- Unbound clouds: the sky right beside land, trees and buildings shows the
+  Unbound clouds too, instead of the runtime's paler clouds, which outlined
+  everything against an overcast (#42)
 - Spatial GUI: with RTX on, your player stays in the path-traced scene while a
   screen is open, with its shadow, instead of being drawn flat over the image.
   Spatial GUI's Player in Front of Screen and Blur World Background then stay

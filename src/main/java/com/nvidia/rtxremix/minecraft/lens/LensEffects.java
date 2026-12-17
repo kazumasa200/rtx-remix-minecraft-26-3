@@ -2204,14 +2204,59 @@ public final class LensEffects {
                 return landCount < 0.5 ? own : shadeSum / landCount;
             }
 
-            // Over open sky the marched clouds replace the dome's; beside the land the image
-            // keeps the dome's, with the clouds in front of the land drawn over the land's share
-            // of the pixel, settled over frames, whatever this frame's depth says of the pixel
-            // itself; between the two they blend.
+            // The sky the image shows beside a pixel along a silhouette: the open sky around it,
+            // nearer pixels weighing more, deepened as the open sky is. False with none in reach.
+            const int SKY_BESIDE_REACH = 6;
+            const ivec2 SKY_BESIDE_STEPS[8] = ivec2[](ivec2(-1, -1), ivec2(0, -1), ivec2(1, -1), ivec2(-1, 0),
+                ivec2(1, 0), ivec2(-1, 1), ivec2(0, 1), ivec2(1, 1));
+            bool skyBeside(vec2 uv, out vec3 sky) {
+                ivec2 pixel = ivec2(gl_FragCoord.xy);
+                ivec2 last = textureSize(HazeAmount, 0) - 1;
+                vec3 sum = vec3(0.0);
+                float weights = 0.0;
+                for (int ring = 1; ring <= SKY_BESIDE_REACH; ring++) {
+                    for (int i = 0; i < 8; i++) {
+                        ivec2 at = clamp(pixel + SKY_BESIDE_STEPS[i] * ring, ivec2(0), last);
+                        if (texelFetch(HazeAmount, at, 0).g < 0.99) {
+                            continue;
+                        }
+                        float w = 1.0 / float(ring * ring);
+                        sum += srgbToLinear(scene((vec2(at) + 0.5) / ViewportSize)) * w;
+                        weights += w;
+                    }
+                    // The two nearest rings, or past them the first with open sky, hold what
+                    // lies behind the pixel best; one ring alone took a single texel of it.
+                    if (weights > 0.0 && ring >= 2) {
+                        break;
+                    }
+                }
+                if (weights <= 0.0) {
+                    return false;
+                }
+                sky = deepenSky(uv, linearToSrgb(sum / weights));
+                return true;
+            }
+
+            // Over open sky the marched clouds replace the dome's. Beside the land the clouds in
+            // front of the land are drawn over the land's share of the pixel and the marched
+            // clouds over its share of sky, both settled over frames, whatever this frame's depth
+            // says of the pixel itself: the sky's share of an antialiased silhouette is the sky
+            // beside it in the image, which the marched clouds replace there as they do in the
+            // open. Kept as the dome showed it, that share drew the dome's clouds, paler and
+            // softer than the marched ones, as a white outline around everything against an
+            // overcast (#42). Between the two they blend.
             vec3 clouds(vec2 uv, vec3 colour, float axial, float share, float open, float sky) {
-                vec3 nearLand = share > 0.0 && open < 1.0
-                    ? mix(cloudsOverLand(uv, colour, isSky(axial) ? Far : axial), colour, sky)
-                    : isSky(axial) ? colour : cloudsOverLand(uv, colour, axial);
+                vec3 nearLand;
+                if (share > 0.0 && open < 1.0) {
+                    nearLand = mix(cloudsOverLand(uv, colour, isSky(axial) ? Far : axial), colour, sky);
+                    vec3 behind;
+                    if (skyBeside(uv, behind)) {
+                        vec3 replaced = srgbToLinear(cloudsOverSky(uv, behind)) - srgbToLinear(behind);
+                        nearLand = linearToSrgb(max(srgbToLinear(nearLand) + sky * replaced, vec3(0.0)));
+                    }
+                } else {
+                    nearLand = isSky(axial) ? colour : cloudsOverLand(uv, colour, axial);
+                }
                 vec3 drawn = open > 0.0 ? mix(nearLand, cloudsOverSky(uv, colour), open) : nearLand;
                 // A lamp's flame and glow lie in front of every cloud but carry the depth of what
                 // lies behind, so around a lamp the clouds only brighten: drawn over, the flame of
