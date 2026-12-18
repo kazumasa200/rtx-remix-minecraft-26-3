@@ -11,6 +11,8 @@ also part of every mod file name.
 
 ## Unreleased
 
+## 0.4.0-pre.15 - 2026-12-18
+
 ### Added
 
 - Physics Mod and Physics Mod Pro 3.2.8: block and mob pieces, ragdolls and
