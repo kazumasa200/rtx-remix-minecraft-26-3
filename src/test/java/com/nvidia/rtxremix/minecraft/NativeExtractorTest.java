@@ -10,6 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.FileAlreadyExistsException;
@@ -392,5 +393,40 @@ class NativeExtractorTest {
 
         assertFalse(NativeExtractor.restoreMissingRtxConf(tmp.resolve("absent-native"), gameDir));
         assertFalse(Files.exists(gameDir.resolve("rtx.conf")));
+    }
+
+    @Test
+    void aWriteThatFailsPartwayLeavesTheLiveFileAndNoStagingFile(@TempDir Path tmp) throws IOException {
+        Path bundled = Files.writeString(tmp.resolve("bundled.conf"), "new default, long enough to be cut");
+        Path live = Files.writeString(tmp.resolve("live.conf"), "previous");
+        NativeExtractor.FileOpener cutShort = file -> new InputStream() {
+            private int left = 5;
+
+            @Override
+            public int read() throws IOException {
+                if (left-- == 0) throw new IOException("cut short");
+                return 'x';
+            }
+        };
+
+        assertThrows(IOException.class,
+                () -> NativeExtractor.writeThroughStaging(bundled, live, cutShort, millis -> { }));
+
+        assertEquals("previous", Files.readString(live));
+        assertFalse(Files.exists(tmp.resolve("live.conf.staging")));
+        NativeExtractor.writeThroughStaging(bundled, live, Files::newInputStream, millis -> { });
+        assertEquals("new default, long enough to be cut", Files.readString(live));
+    }
+
+    @Test
+    void aFailedWriteDeletesNothingInsideAFolderHoldingTheStagingName(@TempDir Path tmp) throws IOException {
+        Path bundled = Files.writeString(tmp.resolve("bundled.conf"), "default");
+        Path folder = Files.createDirectories(tmp.resolve("live.conf.staging"));
+        Path authors = Files.writeString(folder.resolve("notes.txt"), "kept");
+
+        assertThrows(IOException.class, () -> NativeExtractor.writeThroughStaging(
+                bundled, tmp.resolve("live.conf"), Files::newInputStream, millis -> { }));
+
+        assertEquals("kept", Files.readString(authors));
     }
 }

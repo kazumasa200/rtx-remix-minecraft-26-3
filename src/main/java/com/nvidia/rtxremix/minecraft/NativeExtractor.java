@@ -11,6 +11,10 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.channels.Channels;
+import java.nio.channels.FileChannel;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
@@ -18,6 +22,7 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Set;
 import java.util.concurrent.Executor;
@@ -259,7 +264,7 @@ public final class NativeExtractor {
             // This single-file replacement is the closest to atomic we get
             // on Windows (ReplaceFileW underneath).
             retrying("Moving " + rtxConfStaging + " to " + rtxConfFile,
-                    () -> Files.move(rtxConfStaging, rtxConfFile, StandardCopyOption.REPLACE_EXISTING),
+                    () -> moveReplacing(rtxConfStaging, rtxConfFile),
                     Thread::sleep, RENAME_RETRY_DELAYS_MS);
         }
 
@@ -323,9 +328,7 @@ public final class NativeExtractor {
                 // Through a staging file, so an interrupted copy never leaves a
                 // truncated texture that a matching marker would then keep.
                 Files.createDirectories(texturesDir);
-                Path staging = texturesDir.resolve(name + ".staging");
-                Files.copy(texture, staging, StandardCopyOption.REPLACE_EXISTING);
-                Files.move(staging, live, StandardCopyOption.REPLACE_EXISTING);
+                writeThroughStaging(texture, live, Files::newInputStream, Thread::sleep);
                 fileCount.incrementAndGet();
                 totalBytes.addAndGet(Files.size(live));
             }
@@ -340,6 +343,8 @@ public final class NativeExtractor {
      * {@code rtx.conf} carries no intent: it is mod-owned, so the only way to
      * change it is to edit it, and deleting it asks for the shipped default
      * back. Restoring is therefore safe, and an existing file is never touched.
+     * That is also why the copy goes through a staging file: a truncated conf
+     * exists, so no later launch would restore it.
      *
      * @param nativeRoot the JAR's {@code native/} root, which need not exist
      * @param gameDir    the Minecraft game directory
@@ -356,8 +361,54 @@ public final class NativeExtractor {
         if (!Files.isRegularFile(bundledConf)) {
             return false;
         }
-        Files.copy(bundledConf, liveConf);
+        writeThroughStaging(bundledConf, liveConf, Files::newInputStream, Thread::sleep);
         return true;
+    }
+
+    /** Opens a bundled file for copying; tests substitute one whose stream fails partway. */
+    @FunctionalInterface
+    interface FileOpener {
+        InputStream open(Path file) throws IOException;
+    }
+
+    /**
+     * Writes the bundled {@code file} to {@code target} through a staging file beside it, so
+     * the live path keeps its previous content until the whole copy exists (upstream #103,
+     * #122). The copy is flushed to disk before the move: after a power loss the move could
+     * otherwise be on disk without the bytes it moved. A failed write removes the staging file
+     * and nothing else.
+     */
+    static void writeThroughStaging(Path file, Path target, FileOpener opener, Sleeper sleeper)
+            throws IOException {
+        Path staging = target.resolveSibling(target.getFileName() + ".staging");
+        try {
+            try (InputStream in = opener.open(file);
+                 FileChannel out = FileChannel.open(staging, StandardOpenOption.CREATE,
+                         StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE)) {
+                OutputStream bytes = Channels.newOutputStream(out);
+                in.transferTo(bytes);
+                out.force(true);
+            }
+            retrying("Moving " + staging + " to " + target, () -> moveReplacing(staging, target),
+                    sleeper, RENAME_RETRY_DELAYS_MS);
+        } catch (IOException e) {
+            try {
+                // One entry, never a tree: a folder holding this name is the author's.
+                Files.deleteIfExists(staging);
+            } catch (IOException cleanupFailure) {
+                e.addSuppressed(cleanupFailure);
+            }
+            throw e;
+        }
+    }
+
+    /** Replaces {@code target} with {@code source}, in one step where the file system can. */
+    static void moveReplacing(Path source, Path target) throws IOException {
+        try {
+            Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException e) {
+            Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
     static void extractTree(Path src, Path dst, AtomicInteger fileCount, AtomicLong totalBytes) throws IOException {
@@ -398,8 +449,14 @@ public final class NativeExtractor {
                     return FileVisitResult.CONTINUE;
                 }
                 Files.createDirectories(target.getParent());
-                try (InputStream in = Files.newInputStream(file)) {
-                    Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+                if (keptCount != null) {
+                    // Kept forever once there, so it must arrive whole: a partial file would
+                    // stand as an author's edit.
+                    writeThroughStaging(file, target, Files::newInputStream, Thread::sleep);
+                } else {
+                    try (InputStream in = Files.newInputStream(file)) {
+                        Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+                    }
                 }
                 fileCount.incrementAndGet();
                 totalBytes.addAndGet(attrs.size());

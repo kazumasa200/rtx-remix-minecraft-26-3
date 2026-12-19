@@ -53,6 +53,8 @@ also part of every mod file name.
   it (upstream #66)
 - Reloading resources no longer leaves unused copies of every block texture in
   video memory (upstream #121)
+- An install interrupted part way no longer leaves a cut-off shipped file that
+  later launches keep as if it had been edited (upstream #103, #122)
 
 ## 0.4.0-pre.15 - 2026-12-18
 
