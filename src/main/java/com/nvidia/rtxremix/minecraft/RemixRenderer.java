@@ -533,6 +533,7 @@ public class RemixRenderer {
             LOGGER.info("Config option-layers acquired - conf-layer blending active");
 
             initialized = true;
+            RuntimeOptionCheck.run(remixApi, gameDir);
             LOGGER.info("RTX Remix renderer initialized successfully!");
 
         } catch (RemixException e) {
