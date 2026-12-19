@@ -139,7 +139,8 @@ public class SectionBuilderMixin {
             emitter.processBlock(state, region, pos, opaque);
             // Vanilla tesselates only MODEL blocks; INVISIBLE blocks belong to their
             // block-entity renderer.
-            if (BlockQuadEmitter.getRenderTypeCached(state) == RenderShape.MODEL) {
+            if (BlockQuadEmitter.getRenderTypeCached(state) == RenderShape.MODEL
+                    && emitter.vanillaDrawsBlock(state, pos, region)) {
                 emitter.emitBlock(state, pos, region);
             }
         }

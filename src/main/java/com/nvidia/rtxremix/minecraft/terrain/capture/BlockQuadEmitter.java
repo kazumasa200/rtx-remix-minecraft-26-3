@@ -14,6 +14,7 @@ import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.fabricmc.fabric.api.client.renderer.v1.Renderer;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.MutableQuadView;
 import net.fabricmc.fabric.api.client.renderer.v1.mesh.QuadEmitter;
+import net.fabricmc.fabric.api.client.renderer.v1.render.AltModelBlockRenderer;
 import net.fabricmc.fabric.api.client.renderer.v1.sprite.SpriteFinder;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -53,10 +54,13 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.joml.Vector3fc;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Predicate;
 
 /**
@@ -259,6 +263,7 @@ public final class BlockQuadEmitter {
         this.active = true;
         this.texManager = tex;
         this.blockModelSet = blockModelSet;
+        this.cachedModelState = null;
         this.fluidModelSet = fluidModelSet;
         this.cutoutLeaves = cutoutLeaves;
         this.level = level;
@@ -369,6 +374,111 @@ public final class BlockQuadEmitter {
         lights.addAll(resolvedLights);
     }
 
+    // --- Other mods' say over a block (#35) ---
+
+    /** A path's probe before it is tried, once its last hook answered, and when none did. */
+    public static final int PROBE_UNTESTED = 0, PROBE_ANSWERED = 1, PROBE_UNANSWERED = -1;
+    private static final Logger PROBE_LOGGER = LoggerFactory.getLogger("RtxRemix/TerrainProbe");
+    /** Blocks left out since the render thread last asked, for the performance report. */
+    private static final AtomicInteger BLOCKS_LEFT_TO_MODS = new AtomicInteger();
+    /** Blocks drawn even when a hook cancels them, since the mod draws its own only over the image. */
+    private static volatile Predicate<BlockState> drawnDespiteHooks = state -> false;
+    private static volatile int fabricProbe = PROBE_UNTESTED;
+    /** The Debug page's Draw Cancelled Blocks: every block drawn, whatever another mod's hook says. */
+    private static volatile boolean drawsCancelledBlocks;
+    private @Nullable AltModelBlockRenderer probeRenderer;
+    private @Nullable QuadEmitter probeOutput;
+    private @Nullable BlockState cachedModelState;
+    private @Nullable BlockStateModel cachedModel;
+
+    /** The state's model, looked up once for a run of the same state, which the probe and the emit both need. */
+    public BlockStateModel modelOf(BlockState state) {
+        if (state != cachedModelState) {
+            cachedModel = blockModelSet.get(state);
+            cachedModelState = state;
+        }
+        return cachedModel;
+    }
+
+    /**
+     * Whether the terrain's block renderer would draw this block. With Fabric API vanilla's
+     * section build hands every block to Fabric's renderer, whose {@code tesselateBlock}
+     * another mod may cancel at its head for a block it draws its own way (Physics Mod's
+     * swinging doors, vines and ferns, its fire). The emitter replaces that call, so it makes
+     * it here with its probe up and draws the block only if the renderer's last hook at its
+     * head is reached ({@code IndigoBlockRendererMixin}).
+     */
+    public boolean vanillaDrawsBlock(BlockState state, BlockPos pos, BlockAndTintGetter world) {
+        if (drawsCancelledBlocks) return true;
+        if (fabricProbe == PROBE_UNTESTED) {
+            fabricProbe = probeState(probeFabric(Blocks.STONE.defaultBlockState(), pos, world), "Fabric's");
+        }
+        return fabricProbe != PROBE_ANSWERED || probeFabric(state, pos, world) || drawnDespiteHook(state);
+    }
+
+    private boolean probeFabric(BlockState state, BlockPos pos, BlockAndTintGetter world) {
+        if (probeRenderer == null) {
+            Renderer fabric = Renderer.get();
+            probeRenderer = fabric.altModelBlockRenderer(false, true, blockColors);
+            probeOutput = fabric.quadEmitter(quad -> { });
+        }
+        if (!(probeRenderer instanceof BlockRenderProbe target)) return false;
+        boolean reached;
+        target.rtxremix$beginProbe();
+        try {
+            probeRenderer.tesselateBlock(probeOutput, SectionPos.sectionRelative(pos.getX()),
+                    SectionPos.sectionRelative(pos.getY()), SectionPos.sectionRelative(pos.getZ()),
+                    world, pos, state, modelOf(state), state.getSeed(pos));
+        } finally {
+            reached = target.rtxremix$endProbe();
+        }
+        return reached;
+    }
+
+    /**
+     * The state a path's probe is in once it has probed plain stone, which no mod leaves out:
+     * unanswered means the last hook is missing, and then nothing is left out, rather than
+     * every block.
+     */
+    public static int probeState(boolean stoneReached, String renderer) {
+        if (!stoneReached) {
+            PROBE_LOGGER.warn("No hook answered the terrain capture's probe of {} block renderer; blocks another "
+                    + "mod draws its own way are drawn by Remix as well", renderer);
+        }
+        return stoneReached ? PROBE_ANSWERED : PROBE_UNANSWERED;
+    }
+
+    public static boolean drawsCancelledBlocks() {
+        return drawsCancelledBlocks;
+    }
+
+    /** Sets Draw Cancelled Blocks, and tells whether it changed, so the terrain is to be captured again. */
+    public static boolean setDrawsCancelledBlocks(boolean draw) {
+        boolean changed = drawsCancelledBlocks != draw;
+        drawsCancelledBlocks = draw;
+        return changed;
+    }
+
+    /**
+     * Whether a block a hook cancelled is drawn all the same, counting it as left out when not
+     * ({@code Chunk.BlocksLeftToMods}).
+     */
+    public static boolean drawnDespiteHook(BlockState state) {
+        if (drawnDespiteHooks.test(state)) return true;
+        BLOCKS_LEFT_TO_MODS.incrementAndGet();
+        return false;
+    }
+
+    /** Has the capture draw {@code blocks} even when a hook cancels them. */
+    public static synchronized void drawDespiteHooks(Predicate<BlockState> blocks) {
+        drawnDespiteHooks = drawnDespiteHooks.or(blocks);
+    }
+
+    /** The blocks another mod's hook left out since the last call ({@code Chunk.BlocksLeftToMods}). */
+    public static int takeBlocksLeftToMods() {
+        return BLOCKS_LEFT_TO_MODS.getAndSet(0);
+    }
+
     /**
      * Emits block model quads for the current block. Called from the
      * isSolidRender redirect for blocks vanilla would hand to its block
@@ -416,7 +526,7 @@ public final class BlockQuadEmitter {
             lz += (float) modelOffset.z;
         }
 
-        BlockStateModel model = blockModelSet.get(state);
+        BlockStateModel model = modelOf(state);
         String layerOverride = blockLayerOverride(state, cutoutLeaves);
         currentHoldsMedium = holdsMedium(state);
 
@@ -1314,7 +1424,7 @@ public final class BlockQuadEmitter {
         if (override != null) {
             return "glass".equals(override);
         }
-        BlockStateModel model = blockModelSet.get(state);
+        BlockStateModel model = modelOf(state);
         return model.hasMaterialFlag(BakedQuad.FLAG_TRANSLUCENT)
                 && (texManager == null || texManager.hasSeeThroughQuads(state, model));
     }
@@ -1380,6 +1490,9 @@ public final class BlockQuadEmitter {
         }
 
         boolean drawn = Block.shouldRenderFace(state, neighbor, side);
+        // A mod that draws a block its own way shows the faces against it (Physics Mod's snow);
+        // Remix draws that block, so a whole opaque one hides them as it does in vanilla.
+        if (drawn && neighbor.isSolidRender() && drawnDespiteHooks.test(neighbor)) drawn = false;
         faceCullKeys[slot] = key;
         faceCullResults[slot] = drawn ? FACE_CULL_DRAWN : FACE_CULL_HIDDEN;
         return drawn;

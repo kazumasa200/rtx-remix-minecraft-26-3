@@ -10,6 +10,7 @@ import com.nvidia.rtxremix.minecraft.asset.SceneSpace;
 import com.nvidia.rtxremix.minecraft.light.BlockLightIntensityControls;
 import com.nvidia.rtxremix.minecraft.texture.BlockTextureManager;
 import com.nvidia.rtxremix.minecraft.terrain.ChunkManager;
+import com.nvidia.rtxremix.minecraft.terrain.capture.BlockQuadEmitter;
 import com.nvidia.rtxremix.minecraft.light.LightManager;
 import com.nvidia.rtxremix.minecraft.lod.LodTerrain;
 import com.nvidia.rtxremix.minecraft.RemixRenderer;
@@ -344,6 +345,11 @@ public final class RtxSettingsFactory {
         list.add(RtxSetting.ofBool("debug.sceneOriginOffset", SettingGroup.DEBUG_VIEWS,
                 "rtxremix.setting.debug.sceneOriginOffset", "rtxremix.setting.debug.sceneOriginOffset.tip",
                 false, SceneSpace::debugOffset, SceneSpace::setDebugOffset));
+        list.add(RtxSetting.ofBool("debug.drawCancelledBlocks", SettingGroup.DEBUG_VIEWS,
+                "rtxremix.setting.debug.drawCancelledBlocks", "rtxremix.setting.debug.drawCancelledBlocks.tip",
+                false, BlockQuadEmitter::drawsCancelledBlocks, draw -> {
+                    if (BlockQuadEmitter.setDrawsCancelledBlocks(draw)) RtxRemixMod.rebuildLoadedTerrain();
+                }));
 
         // --- Tonemapping ---
         list.add(floatSetting("post.exposure", SettingGroup.TONEMAPPING,

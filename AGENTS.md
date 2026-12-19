@@ -161,7 +161,12 @@ Physics Mod's `executeDrawCalls` while Remix draws them. A body that has moved
 less than five millimetres since it was last submitted keeps its parts
 (`RemixEntitySubmitter.keepOwner`): resubmitted every frame, the 1600 pieces of
 six TNT cost ten milliseconds a frame. Its snow, smoke, fire, ocean and liquids
-are still drawn over the image.
+are still drawn over the image. A block it draws its own way, Pro's swinging
+doors, vines and tall plants and, with its fire effect, fire, it takes out of the
+terrain at the head of the block renderer, and the capture follows that (Terrain,
+below), so such a block is no longer drawn twice. Its snow and snowy grass lie
+only over the image, so they stay in the terrain (`PhysicsModSnow`), and the faces
+it shows against them are hidden again where the snow is a whole opaque block.
 
 Do not run Gradle while a client from the same checkout is up: staging can fail
 on locked DLLs or replace its live configuration. Stop the client or use another
@@ -508,6 +513,22 @@ recapture waits for the new manager, and worker-context retirement releases
 capture buffers. Raster draws and translucent sorting are skipped only while
 Remix capture is active. Animation forwarding remains independent of raster
 visibility so retained geometry can animate in reflections and shadows.
+
+The capture emits a block in place of the block renderer's call, which another
+mod may cancel at its head for a block it draws its own way. So it first makes
+that call with a probe up: Sodium's `BlockRenderer.renderModel`, or on vanilla's
+path Fabric's renderer, which vanilla's section build hands every block to
+(Indigo's `AltModelBlockRendererImpl.tesselateBlock`). A hook applied last at the
+head (`order = 5000`; `SodiumBlockRendererMixin`, `IndigoBlockRendererMixin`)
+answers the probe and cancels before any work. The probe is a flag on the
+renderer (`BlockRenderProbe`), which each build thread owns, so a raster build
+pays a field read for it. A block whose probe goes unanswered is left out
+(`Chunk.BlocksLeftToMods`) unless a compat has it drawn regardless
+(`BlockQuadEmitter.drawDespiteHooks`). Each path first probes plain stone, and if
+no hook answers it warns and leaves nothing out. The Debug page's Draw Cancelled
+Blocks skips the probe and draws every block. A mod that removes geometry at the
+renderer's return or inside it, as Physics Mod Pro's ocean does inside
+`FluidRenderer.tesselate`, is not followed.
 
 **LOD terrain.** With Distant Horizons 3.4.0 or later installed, `lod/LodTerrain` builds
 its far terrain as retained Remix instances beyond Minecraft's own terrain: the

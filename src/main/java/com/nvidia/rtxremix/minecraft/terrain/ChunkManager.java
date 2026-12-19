@@ -7,6 +7,7 @@ package com.nvidia.rtxremix.minecraft.terrain;
 import com.nvidia.rtxremix.minecraft.util.LongObjectMap;
 import com.nvidia.rtxremix.minecraft.util.DirectBufferPool;
 import com.nvidia.rtxremix.minecraft.texture.BlockTextureManager;
+import com.nvidia.rtxremix.minecraft.terrain.capture.BlockQuadEmitter;
 import com.nvidia.rtxremix.minecraft.terrain.capture.SectionMeshData;
 import com.nvidia.rtxremix.minecraft.terrain.capture.SectionBlockData;
 import com.nvidia.rtxremix.minecraft.terrain.capture.DirectQuadWriter;
@@ -605,7 +606,7 @@ public class ChunkManager {
     }
 
     private int cntRemixMeshes, cntRemixInstances, cntRemixMaterials;
-    private int cntCap = -1, cntLightsCulled, cntLightsDrawn, cntLightsAwake, cntLightsFaded, cntLightsBeyondReach, cntReachable, cntWorkerMem, cntPooledDirectMB,
+    private int cntCap = -1, cntBlocksLeftToMods, cntLightsCulled, cntLightsDrawn, cntLightsAwake, cntLightsFaded, cntLightsBeyondReach, cntReachable, cntWorkerMem, cntPooledDirectMB,
             cntBucketGrows, cntBucketGrowKB, cntDroppedQuads, cntPendingBuilds, cntPendingMeshMB, cntCaptureQueue,
             cntCaptureQueueMB, cntCaptureBackpressure, cntCaptureEvicted, cntLightRebuildsSkipped, cntPacedChunks,
             cntPacedBacklog, cntChunkApplyUs, cntPacedUnloads, cntPacedUnloadBacklog, cntChunkUnloadUs,
@@ -812,6 +813,7 @@ public class ChunkManager {
 
             if (cntCap == -1) {
                 cntCap     = timer.registerCounter("Chunk.Captures");
+                cntBlocksLeftToMods = timer.registerCounter("Chunk.BlocksLeftToMods");
                 cntLightsCulled = timer.registerCounter("Chunk.LightsCulled");
                 cntLightsDrawn = timer.registerCounter("Chunk.LightsDrawn");
                 cntLightsAwake = timer.registerCounter("Chunk.LightsAwake");
@@ -886,6 +888,7 @@ public class ChunkManager {
                 drainLightWork(System.nanoTime() + LIGHT_TIME_BUDGET_NS);
                 int capturesProcessed = drainBlockData();
                 timer.count(cntCap, capturesProcessed);
+                timer.count(cntBlocksLeftToMods, BlockQuadEmitter.takeBlocksLeftToMods());
                 genScope.captureCount(capturesProcessed);
                 timer.count(cntWorkerMem, DirectQuadWriter.getTotalAllocatedBytes() / 1024);
                 // Retained section meshes live in the pool; this is the off-heap footprint

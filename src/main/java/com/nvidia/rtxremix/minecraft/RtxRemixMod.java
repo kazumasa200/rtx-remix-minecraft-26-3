@@ -13,6 +13,7 @@ import com.nvidia.rtxremix.minecraft.terrain.SkyLightSurfaceScanPolicy;
 import com.nvidia.rtxremix.minecraft.terrain.LocalChunkBatchPacing;
 import com.nvidia.rtxremix.minecraft.terrain.ClientLightSnapshots;
 import com.nvidia.rtxremix.minecraft.terrain.ClientLightSnapshotPolicy;
+import com.nvidia.rtxremix.minecraft.compat.physicsmod.PhysicsModSnow;
 import com.nvidia.rtxremix.minecraft.terrain.ChunkManager;
 import com.nvidia.rtxremix.minecraft.terrain.sodium.SodiumCapture;
 import com.nvidia.rtxremix.minecraft.sky.SkyRenderer;
@@ -370,6 +371,7 @@ public class RtxRemixMod implements ClientModInitializer {
         remixAvailable = checkRemixAvailability();
         
         registerCommands();
+        if (FabricLoader.getInstance().isModLoaded("physicsmod")) PhysicsModSnow.register();
         // Particle types are a client-side registry, so they stay here. Blocks
         // are synced and register in RtxRemixCommonMod instead.
         RapidFoamParticles.register();

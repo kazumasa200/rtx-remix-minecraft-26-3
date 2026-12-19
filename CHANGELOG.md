@@ -11,6 +11,12 @@ also part of every mod file name.
 
 ## Unreleased
 
+### Added
+
+- Draw Cancelled Blocks, Debug settings: draws every block as Minecraft's
+  model, even one another mod draws its own way, to show whether a missing
+  block was left out for that mod (#35)
+
 ### Fixed
 
 - Better End: its End sky no longer draws over the terrain and your hand with
@@ -18,6 +24,11 @@ also part of every mod file name.
   Better End's nebula (#49)
 - The End no longer shows a black sky when a world is joined there right after
   the game starts; it stayed black until the next change of dimension (#49)
+- Physics Mod: blocks it swings, such as doors, trapdoors, vines, tall grass and
+  flowers, chains and hanging signs, are no longer drawn twice, once standing
+  still in the terrain and once moving. The same holds for fire under its fire
+  effect, and for any mod that takes a block's drawing over at the head of the
+  block renderer (#35)
 
 ## 0.4.0-pre.15 - 2026-12-18
 
