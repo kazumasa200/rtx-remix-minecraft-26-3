@@ -155,8 +155,9 @@ that implementation.
 
 Mod-built material parameters are not automatically exposed as `rtx.*` options.
 `SetConfigVariable` accepts registered options and valid keys in registered
-dynamic namespaces, not arbitrary material fields, and the Remix C API has no
-config read-back operation. A tunable mod-built material parameter therefore
+dynamic namespaces, not arbitrary material fields; `GetConfigVariableResolved`
+reads back a registered option's resolved value, not a material's. A tunable
+mod-built material parameter therefore
 needs a mod-owned setting that the mod parses unless the runtime explicitly
 exposes it.
 

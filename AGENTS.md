@@ -208,6 +208,11 @@ a development instance). Deleting a shipped conf restores its default on the
 next launch. A missing or unacquirable `water.conf` prevents renderer
 initialization and the error names the file; any other conf that fails to
 acquire is skipped with a warning naming it, and `/rtx conf reload` retries it.
+The runtime takes an unknown option name in a conf or a `SetConfigVariable` call
+without a word, so once it has started, every option the mod sets in its code,
+`rtx.conf` and its shipped conf layers is resolved and each unknown name logged
+(`RuntimeOptionCheck`): a runtime move that renamed one would have left it
+silently unapplied.
 
 The runtime resolves `rtx.conf`, `dxvk.conf`, its `rtx-remix/` folder, its
 caches, and its dump files against the process working directory, which a

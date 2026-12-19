@@ -17,6 +17,11 @@ also part of every mod file name.
   model, even one another mod draws its own way, to show whether a missing
   block was left out for that mod (#35)
 
+### Changed
+
+- The RTX Remix runtime moves to 2555bbc3, a build with dxvk-remix main merged
+  in, and the mod to its Remix API, 0.19.0 (upstream #132, #160)
+
 ### Fixed
 
 - Better End: its End sky no longer draws over the terrain and your hand with
@@ -38,6 +43,12 @@ also part of every mod file name.
   texture pack's emissive maps make the placed block glow, so a lantern's
   flame glows and its frame does not. Their colours match the placed blocks
   too: lava, glowstone and shroomlight had lost some of their red (#46)
+- Open water no longer shows blotchy reflections at low angles: its normal map
+  is written in the form the runtime reads, which read every wave mirrored and
+  at 0.7 of its slope (upstream #161)
+- With a launcher that starts the game outside its game folder, the runtime
+  reads the mod's rtx.conf and keeps its logs and caches in the game folder
+  (upstream #117)
 
 ## 0.4.0-pre.15 - 2026-12-18
 
