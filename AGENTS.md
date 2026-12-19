@@ -209,6 +209,18 @@ next launch. A missing or unacquirable `water.conf` prevents renderer
 initialization and the error names the file; any other conf that fails to
 acquire is skipped with a warning naming it, and `/rtx conf reload` retries it.
 
+The runtime resolves `rtx.conf`, `dxvk.conf`, its `rtx-remix/` folder, its
+caches, and its dump files against the process working directory, which a
+launcher need not set to the game directory. When the two differ,
+`RuntimeHome` (upstream #117) moves each of those into the game directory
+through the environment variable the runtime reads it from, set in the process
+before the runtime loads, and leaves alone a variable the process started with.
+The bridge's `crash\` folder is always under the game directory. `user.conf`
+and `imgui.ini` have no such variable and stay in the working directory; a
+`user.conf` in the game directory that will not be read is logged. Prism and the
+installer's Microsoft profile start the game in its own directory, so nothing
+is set there.
+
 Baseline LabPBR textures live in `src/main/resources/assets/` and load as the
 mod's own resource pack, `rtx-remix-renderer`, below user packs: Fabric API for
 26.3 lists each mod's resources as a pack of its own, and the `fabric` id the
@@ -1171,6 +1183,10 @@ diluting the sampler's candidate pool.
   author-owned, and the native compile tasks, `setupRuntime`, and `package` stay
   aligned with the packaged contents they verify (`NativeExtractor`,
   `build.gradle`).
+- The runtime's and the bridge's files follow the game directory, not the
+  process working directory, and `RuntimeHome` is applied before the runtime
+  loads, because the runtime decides where `metrics.txt` goes while it loads
+  (`RuntimeHome`, `RemixRenderer`).
 - The launcher's account options (`--username`, `--accessToken`, `--uuid`,
   `--xuid`, `--clientId`) are blanked in the process command line before the
   runtime loads, because its crash dumps copy that line (`RemixRenderer`,

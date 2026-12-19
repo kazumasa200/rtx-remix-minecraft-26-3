@@ -5,6 +5,7 @@
 package com.nvidia.rtxremix.minecraft;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.nvidia.rtxremix.core.RuntimeHome;
 import com.nvidia.rtxremix.CameraInfo;
 import com.nvidia.rtxremix.CameraInfoParameterizedEXT;
 import com.nvidia.rtxremix.CameraType;
@@ -315,7 +316,8 @@ public class RemixRenderer {
             
             LOGGER.info("Got window handle: 0x{}", Long.toHexString(windowHandle));
             
-            Path dll = runtimeDll(FabricLoader.getInstance().getGameDir());
+            Path gameDir = FabricLoader.getInstance().getGameDir();
+            Path dll = runtimeDll(gameDir);
             if (!Files.isRegularFile(dll)) {
                 throw new IllegalStateException("RTX Remix runtime not found at " + dll
                         + "; reinstall the mod or run gradlew setupRuntime");
@@ -325,6 +327,26 @@ public class RemixRenderer {
             String dllPath = dll.toAbsolutePath().toString();
             int blankedValues = RemixAPI.redactCommandLineOptions(dllPath, ACCOUNT_OPTIONS);
             LOGGER.info("Blanked {} account values in the process command line", blankedValues);
+
+            // A launcher may start the game in another directory than the game's, where the
+            // runtime would look for rtx.conf and write its logs and caches (upstream #117).
+            // Applied before the runtime loads, since it fixes some of its locations then.
+            RuntimeHome runtimeHome = RuntimeHome.resolve(
+                    gameDir, Path.of(RemixAPI.processWorkingDirectory(dllPath)), System::getenv);
+            if (!runtimeHome.environment().isEmpty()) {
+                LOGGER.info("The working directory {} is not the game directory {}, so RTX Remix "
+                                + "is pointed at the game directory through {}",
+                        runtimeHome.workingDirectory(), runtimeHome.home(), runtimeHome.environment().keySet());
+            }
+            for (String warning : runtimeHome.warnings()) {
+                LOGGER.warn(warning);
+            }
+            RemixAPI.setProcessEnvironment(dllPath, runtimeHome.environment());
+            if (!RemixAPI.setCrashDirectory(dllPath, runtimeHome.crashDirectory().toString())) {
+                LOGGER.warn("{} is too long a path for the bridge's crash files; they go to "
+                        + "crash\\ under the working directory, {}",
+                        runtimeHome.crashDirectory(), runtimeHome.workingDirectory());
+            }
 
             remixApi = RemixAPI.load(dllPath);
             LOGGER.info("RTX Remix API loaded successfully");
@@ -497,7 +519,6 @@ public class RemixRenderer {
             if (!remixApi.isConfigLayersSupported()) {
                 throw new IllegalStateException("runtime lacks the config-layer API (needs API >= 0.9.0)");
             }
-            Path gameDir = FabricLoader.getInstance().getGameDir();
             Path waterConf = gameDir.resolve("rtx-remix").resolve("mods").resolve("minecraft-logic")
                     .resolve("confs").resolve("water.conf");
             if (!Files.exists(waterConf)) {
