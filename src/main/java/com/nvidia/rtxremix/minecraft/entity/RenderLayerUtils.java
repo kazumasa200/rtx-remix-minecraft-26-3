@@ -40,6 +40,12 @@ final class RenderLayerUtils {
         TRANSLUCENT,
         EMISSIVE,
         /**
+         * The beacon beam's opaque core: alpha-tested like a cutout and glowing with its own
+         * colour like {@link #EMISSIVE}, so the core stays whole where the beam runs through
+         * stained glass and the ray behind it reaches only sky (upstream #66).
+         */
+        EMISSIVE_CUTOUT,
+        /**
          * Clear glass on the block atlas: blended, through the refracting material
          * terrain gives placed clear glass. No render phase encodes it, since vanilla
          * draws clear glass as a cutout; {@code RemixEntitySubmitter.atlasSurfaceMode}
@@ -194,6 +200,11 @@ final class RenderLayerUtils {
      * has no material for. Its texels are either fully opaque grey or fully
      * transparent, so alpha blending them over the surface is the closest surface
      * behaviour and it is classified as translucent.
+     *
+     * <p>The beacon beam is light, not a lit surface: vanilla draws it unlit at full
+     * brightness, and lit, it was as dark as the night sky behind it. Its translucent glow
+     * is a blended emitter and its opaque core an {@link SurfaceMode#EMISSIVE_CUTOUT}. It
+     * gets no light of its own: strong cylinder lights shimmer in unrelated places.
      */
     static SurfaceMode surfaceMode(RenderType layer) {
         RenderPipeline pipeline = layer.pipeline();
@@ -201,6 +212,8 @@ final class RenderLayerUtils {
                 pipeline == RenderPipelines.EYES
                         || pipeline == RenderPipelines.ENTITY_TRANSLUCENT_EMISSIVE
                         || pipeline == RenderPipelines.LIGHTNING,
+                pipeline == RenderPipelines.BEACON_BEAM_OPAQUE
+                        || pipeline == RenderPipelines.BEACON_BEAM_TRANSLUCENT,
                 usesBlend(pipeline, BlendFunction.ADDITIVE),
                 usesBlend(pipeline, BlendFunction.TRANSLUCENT)
                         || pipeline == RenderPipelines.CRUMBLING,
@@ -231,9 +244,13 @@ final class RenderLayerUtils {
      * not. Cutout keeps those quads out of the blended path, so text and maps are opaque
      * hits that cast shadows and appear in reflections instead of ghosted decals.
      */
-    static SurfaceMode classifySurfaceMode(boolean emissiveProgram, boolean additiveTransparency,
+    static SurfaceMode classifySurfaceMode(boolean emissiveProgram, boolean beaconBeamProgram,
+                                           boolean additiveTransparency,
                                            boolean translucentTransparency, boolean solidProgram,
                                            boolean textProgram) {
+        if (beaconBeamProgram) {
+            return translucentTransparency ? SurfaceMode.EMISSIVE : SurfaceMode.EMISSIVE_CUTOUT;
+        }
         if (emissiveProgram || additiveTransparency) {
             return SurfaceMode.EMISSIVE;
         }

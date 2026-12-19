@@ -49,6 +49,8 @@ also part of every mod file name.
 - With a launcher that starts the game outside its game folder, the runtime
   reads the mod's rtx.conf and keeps its logs and caches in the game folder
   (upstream #117)
+- A beacon's beam glows at night instead of turning as dark as the sky behind
+  it (upstream #66)
 
 ## 0.4.0-pre.15 - 2026-12-18
 
