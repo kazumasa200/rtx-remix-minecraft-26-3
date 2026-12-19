@@ -75,6 +75,7 @@
         "SpriteAtlasTextureMixin",
         "SpriteBillboardParticleAccessor",
         "SpriteContentsAccessor",
+        "SpriteSourceListMixin",
         "StitcherMixin",
         "TextureManagerMixin",
         "ThreadExecutorMixin",

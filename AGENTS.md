@@ -233,9 +233,13 @@ tools still write into `options.txt` no longer exists, so the game drops it with
 warning at launch. Development setup, `rtx install`,
 and the release installer use `packaging/migrate_resource_packs.ps1` to remove
 their exactly identified legacy baseline copies and migrate existing pack order.
-`assets/minecraft/atlases/blocks.json` and `items.json` filter LabPBR `_n`, `_s`
-and `_sss` sprites out of vanilla's atlases; the mod reads those maps from the
-resources directly (`PbrAtlasFilterTest`).
+A sprite source appended to every atlas (`LabPBRSidecarFilter`,
+`SpriteSourceListMixin`, upstream #114 and #131) keeps LabPBR `_n`, `_s` and
+`_sss` sprites out of it, where a mip coarser than a sprite tinted its neighbour:
+one whose name is another sprite's in the atlas plus the suffix and which has a
+texture file of its own, so vanilla's `sga_n` glyph and an alias a `single`
+source names so stay. The mod reads those maps from the resources directly.
+Filters in `atlases/blocks.json` and `items.json` covered only those two atlases.
 
 ## Architecture
 

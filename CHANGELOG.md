@@ -55,6 +55,9 @@ also part of every mod file name.
   video memory (upstream #121)
 - An install interrupted part way no longer leaves a cut-off shipped file that
   later launches keep as if it had been edited (upstream #103, #122)
+- LabPBR normal and specular maps are kept out of every atlas, not only the
+  block and item atlases, so they no longer tint particles and entity textures
+  beside them at a distance (upstream #114, #131)
 
 ## 0.4.0-pre.15 - 2026-12-18
 
