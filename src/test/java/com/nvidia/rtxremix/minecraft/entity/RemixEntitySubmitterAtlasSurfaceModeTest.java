@@ -48,6 +48,26 @@ class RemixEntitySubmitterAtlasSurfaceModeTest {
     }
 
     @Test
+    void aSubsurfaceBlockPieceTakesTheSubsurfaceSurface() {
+        int grass = BlockTextureManager.L_CUTOUT | EntityRenderContext.BLOCK_SUBSURFACE;
+        for (RenderLayerUtils.SurfaceMode captured : new RenderLayerUtils.SurfaceMode[] {
+                RenderLayerUtils.SurfaceMode.CUTOUT, RenderLayerUtils.SurfaceMode.OPAQUE,
+                RenderLayerUtils.SurfaceMode.TRANSLUCENT}) {
+            assertEquals(RenderLayerUtils.SurfaceMode.SUBSURFACE,
+                    RemixEntitySubmitter.atlasSurfaceMode(BlockTextureManager.BLOCK_ATLAS_ID, captured, grass),
+                    captured.name());
+        }
+        // Emission keeps its own material, and only the block atlas has terrain's subsurface.
+        assertEquals(RenderLayerUtils.SurfaceMode.EMISSIVE,
+                RemixEntitySubmitter.atlasSurfaceMode(BlockTextureManager.BLOCK_ATLAS_ID,
+                        RenderLayerUtils.SurfaceMode.EMISSIVE, grass));
+        assertEquals(RenderLayerUtils.SurfaceMode.CUTOUT,
+                RemixEntitySubmitter.atlasSurfaceMode(ENTITY_TEXTURE, RenderLayerUtils.SurfaceMode.CUTOUT, grass));
+        assertEquals(BlockTextureManager.L_CUTOUT,
+                RemixEntitySubmitter.atlasLayerType(RenderLayerUtils.SurfaceMode.SUBSURFACE));
+    }
+
+    @Test
     void otherAtlasSurfaceModesAreLeftAlone() {
         for (RenderLayerUtils.SurfaceMode mode : RenderLayerUtils.SurfaceMode.values()) {
             if (mode == RenderLayerUtils.SurfaceMode.TRANSLUCENT) {

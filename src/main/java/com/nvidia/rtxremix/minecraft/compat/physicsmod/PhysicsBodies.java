@@ -15,6 +15,8 @@ import com.nvidia.rtxremix.minecraft.entity.RemixEntityPass;
 import com.nvidia.rtxremix.minecraft.entity.RemixEntitySubmitter;
 import com.nvidia.rtxremix.minecraft.entity.RemixVertexConsumerProvider;
 import com.nvidia.rtxremix.minecraft.mixin.TextureManagerAccessor;
+import com.nvidia.rtxremix.minecraft.terrain.capture.BlockQuadEmitter;
+import com.nvidia.rtxremix.minecraft.texture.BlockTextureManager;
 import com.nvidia.rtxremix.minecraft.util.FailureLogThrottle;
 import java.nio.ByteBuffer;
 import java.util.List;
@@ -30,6 +32,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.jspecify.annotations.Nullable;
 import org.joml.Matrix4f;
@@ -57,6 +60,7 @@ import org.slf4j.LoggerFactory;
 public final class PhysicsBodies {
     private static final Logger LOGGER = LoggerFactory.getLogger(PhysicsBodies.class);
     private static final String TYPE_KEY = "physicsmod:body";
+    private static final int UNCLASSIFIED = Integer.MIN_VALUE;
 
     private static final Map<Model, PhysicsModelGeometry> GEOMETRY = new WeakHashMap<>();
     /** The texture each GPU view belongs to, or null when none is registered under an id. */
@@ -133,9 +137,12 @@ public final class PhysicsBodies {
             return;
         }
 
+        if (shown.blockLayer == UNCLASSIFIED) shown.blockLayer = blockLayer(owner);
         EntityRenderContext ctx = EntityRenderContext.get();
         PROVIDER.beginEntity();
         ctx.begin(true);
+        // A block's pieces take the material its placed block takes, as a held block does.
+        ctx.setBlockItemLayer(shown.blockLayer);
         List<RemixVertexConsumerProvider.CapturedLayer> layers;
         try {
             List<Model> models = owner.models;
@@ -147,6 +154,8 @@ public final class PhysicsBodies {
                     continue;
                 }
                 VertexConsumer out = PROVIDER.getBuffer(model.translucent
+                        || shown.blockLayer == BlockTextureManager.L_TRANS
+                                && BlockTextureManager.BLOCK_ATLAS_ID.equals(texture)
                         ? RenderTypes.entityTranslucent(texture)
                         : RenderTypes.entityCutout(texture));
                 if (out instanceof RemixCapturingConsumer capturing) {
@@ -156,7 +165,7 @@ public final class PhysicsBodies {
                     // only when each of its parts repeats one of the body's.
                     capturing.beginCuboid(POSE);
                 }
-                geometry.write(out, POSE, model.textureMatrix, red, green, blue);
+                geometry.write(out, POSE, model.textureMatrix, red, green, blue, owner.info instanceof BlockState);
             }
             layers = PROVIDER.endEntity();
         } finally {
@@ -171,6 +180,28 @@ public final class PhysicsBodies {
         submitter.submitEntity(new RemixEntityPass.EntityCaptureResult(
                 owner, position, 0.0f, layers, bones, ctx.getBoneCount(), TYPE_KEY, false), Vec3.ZERO);
         shown.set(transform, offset, scale, red, green, blue, epoch);
+    }
+
+    /**
+     * The terrain layer of the block a piece broke from, which terrain and a held block ask
+     * the same way, or {@link EntityRenderContext#NO_BLOCK_ITEM} for any other body. Physics
+     * Mod marks no block piece translucent and draws them all cut out, so a glass's partly
+     * transparent texels came out opaque (#35). A cut-out or solid block whose sprite terrain
+     * draws with subsurface scattering is marked so, as its particle sprite says: without it,
+     * the grass Physics Mod swings around the player was lit as a bluish green band against
+     * the grass beyond. A block that gives off light, or whose sprite glows, is not, since the
+     * subsurface material has no emission, as terrain gives a glowing sprite emission first.
+     */
+    private static int blockLayer(PhysicsRenderable owner) {
+        if (!(owner.info instanceof BlockState state)) return EntityRenderContext.NO_BLOCK_ITEM;
+        int layer = BlockTextureManager.layerType(BlockQuadEmitter.classifyBlockLayer(state));
+        if (layer == BlockTextureManager.L_TRANS || layer == BlockTextureManager.L_GLASS) return layer;
+        BlockTextureManager textures = BlockTextureManager.get();
+        BlockTextureManager.SpriteEntry sprite = textures == null ? null : textures.getSpriteById(
+                Minecraft.getInstance().getModelManager().getBlockStateModelSet().get(state)
+                        .particleMaterial().sprite().contents().name());
+        return sprite != null && sprite.hasSSS && !sprite.hasEmission && state.getLightEmission() == 0
+                ? layer | EntityRenderContext.BLOCK_SUBSURFACE : layer;
     }
 
     /** Physics Mod keeps a model's texture as a GPU view; the capture names textures by id. */
@@ -206,6 +237,9 @@ public final class PhysicsBodies {
      */
     private static final class Shown {
         private static final float STILL = 5.0e-3f;
+
+        /** The body's block layer, worked out once ({@link PhysicsBodies#blockLayer}). */
+        int blockLayer = UNCLASSIFIED;
 
         private final Matrix4f transform = new Matrix4f();
         private double x, y, z;

@@ -88,6 +88,60 @@ class PhysicsModelGeometryTest {
         assertArrayEquals(new int[] {0, 1, 1, 1}, geometry.quads());
     }
 
+    @Test
+    void aBlockQuadTakesItsOwnPlanesNormalFacingAsPhysicsModsDoes() {
+        // A cross plant's quad runs corner to corner, while Physics Mod gives it the face
+        // direction north.
+        float[] positions = {0, 0, 0, 1, 0, 1, 1, 1, 1, 0, 1, 0};
+        float[] north = {0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1};
+        int[] quads = {0, 1, 2, 3};
+        PhysicsModelGeometry geometry = new PhysicsModelGeometry(positions, new int[] {-1, -1, -1, -1},
+                new float[8], north, quads, PhysicsModelGeometry.faceNormals(positions, north, quads));
+        float h = (float) Math.sqrt(0.5);
+
+        float[] own = normalsWritten(geometry, true);
+        for (int v = 0; v < 4; v++) {
+            assertEquals(h, own[v * 3], 1e-5f);
+            assertEquals(0.0f, own[v * 3 + 1], 1e-5f);
+            assertEquals(-h, own[v * 3 + 2], 1e-5f);
+        }
+        assertArrayEquals(north, normalsWritten(geometry, false), 1e-6f);
+    }
+
+    @Test
+    void aPairOfTrianglesAcrossAnEdgeKeepsPhysicsModsNormals() {
+        // Two triangles that share corners but fold along their diagonal, as a broken piece's
+        // faces may: no one plane, so Physics Mod's own normals stand.
+        float[] positions = {0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 1};
+        float[] own = {0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1};
+        int[] quads = {0, 1, 2, 3};
+        float[] face = PhysicsModelGeometry.faceNormals(positions, own, quads);
+        assertTrue(Float.isNaN(face[0]));
+        PhysicsModelGeometry geometry = new PhysicsModelGeometry(positions, new int[] {-1, -1, -1, -1},
+                new float[8], own, quads, face);
+        assertArrayEquals(own, normalsWritten(geometry, true), 1e-6f);
+    }
+
+    private static float[] normalsWritten(PhysicsModelGeometry geometry, boolean faceNormals) {
+        float[] out = new float[geometry.quads().length * 3];
+        int[] at = {0};
+        geometry.write(new com.mojang.blaze3d.vertex.VertexConsumer() {
+            @Override public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x, float y, float z) { return this; }
+            @Override public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r, int g, int b, int a) { return this; }
+            @Override public com.mojang.blaze3d.vertex.VertexConsumer setColor(int argb) { return this; }
+            @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u, float v) { return this; }
+            @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u, int v) { return this; }
+            @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u, int v) { return this; }
+            @Override public com.mojang.blaze3d.vertex.VertexConsumer setUv3(float u, float v) { return this; }
+            @Override public com.mojang.blaze3d.vertex.VertexConsumer setLineWidth(float width) { return this; }
+            @Override public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float x, float y, float z) {
+                out[at[0]++] = x; out[at[0]++] = y; out[at[0]++] = z;
+                return this;
+            }
+        }, new org.joml.Matrix4f(), null, 1, 1, 1, faceNormals);
+        return out;
+    }
+
     /** As Physics Mod's {@code Model.createModelMemorySegment} packs a vertex. */
     private static void putVertex(ByteBuffer buffer, int index, float x, float y, float z, int rgba,
                                   float u, float v, int nx, int ny, int nz) {

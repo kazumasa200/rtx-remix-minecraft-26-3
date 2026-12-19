@@ -1135,6 +1135,8 @@ public class RemixEntitySubmitter {
      * <p>Clear glass goes the other way: vanilla draws it as a cutout, and terrain
      * gives it its own refracting layer, so geometry from a clear-glass block item
      * takes {@link RenderLayerUtils.SurfaceMode#GLASS} whatever it was captured as.
+     * A cutout or solid layer marked {@link EntityRenderContext#BLOCK_SUBSURFACE}
+     * takes {@link RenderLayerUtils.SurfaceMode#SUBSURFACE}.
      *
      * @param blockItemLayer the terrain layer of the block item the geometry came
      *                       from, or {@link EntityRenderContext#NO_BLOCK_ITEM}
@@ -1148,11 +1150,13 @@ public class RemixEntitySubmitter {
         if (blockItemLayer == BlockTextureManager.L_GLASS) {
             return RenderLayerUtils.SurfaceMode.GLASS;
         }
-        if (surfaceMode != RenderLayerUtils.SurfaceMode.TRANSLUCENT
-                || blockItemLayer == BlockTextureManager.L_TRANS) {
-            return surfaceMode;
-        }
-        return RenderLayerUtils.SurfaceMode.CUTOUT;
+        RenderLayerUtils.SurfaceMode narrowed = surfaceMode != RenderLayerUtils.SurfaceMode.TRANSLUCENT
+                || blockItemLayer == BlockTextureManager.L_TRANS
+                ? surfaceMode : RenderLayerUtils.SurfaceMode.CUTOUT;
+        return blockItemLayer != EntityRenderContext.NO_BLOCK_ITEM
+                && (blockItemLayer & EntityRenderContext.BLOCK_SUBSURFACE) != 0
+                && (narrowed == RenderLayerUtils.SurfaceMode.CUTOUT || narrowed == RenderLayerUtils.SurfaceMode.OPAQUE)
+                ? RenderLayerUtils.SurfaceMode.SUBSURFACE : narrowed;
     }
 
     /**
@@ -2431,6 +2435,10 @@ public class RemixEntitySubmitter {
             // TRANSLUCENT only reaches a material key after atlasSurfaceMode has
             // narrowed it per part.
             RemixMaterial material = btm.getAtlasMaterial(atlasLayerType(materialKey.surfaceMode()));
+            RemixMaterial subsurface = btm.getAtlasMaterialSSS(BlockTextureManager.L_CUTOUT);
+            if (materialKey.surfaceMode() == RenderLayerUtils.SurfaceMode.SUBSURFACE && subsurface != null) {
+                material = subsurface;
+            }
             cacheMaterial(materialKey, material);
             return;
         }

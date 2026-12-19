@@ -29,6 +29,11 @@ also part of every mod file name.
   still in the terrain and once moving. The same holds for fire under its fire
   effect, and for any mod that takes a block's drawing over at the head of the
   block renderer (#35)
+- Physics Mod: pieces of broken glass, ice and other see-through blocks show
+  through as the placed block does, instead of turning opaque (#35)
+- Physics Mod: the grass and flowers it swings let sunlight through as the
+  placed plants do, so with a pack that gives them subsurface scattering they
+  no longer show as a darker, bluer patch around the player (#35)
 
 ## 0.4.0-pre.15 - 2026-12-18
 

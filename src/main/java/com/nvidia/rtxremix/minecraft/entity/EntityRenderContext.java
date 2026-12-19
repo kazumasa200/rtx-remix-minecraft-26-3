@@ -39,6 +39,11 @@ public final class EntityRenderContext {
 
     /** {@link #getBlockItemLayer()} outside the render of a block item. */
     public static final int NO_BLOCK_ITEM = -1;
+    /**
+     * Or'd into a cut-out or solid block item layer whose block terrain draws with subsurface
+     * scattering, so it never matches the translucent or glass layer.
+     */
+    public static final int BLOCK_SUBSURFACE = 1 << 8;
 
     private static final Matrix4fc IDENTITY = new Matrix4f();
 

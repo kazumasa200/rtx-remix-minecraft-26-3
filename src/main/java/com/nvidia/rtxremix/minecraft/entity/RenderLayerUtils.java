@@ -47,6 +47,14 @@ final class RenderLayerUtils {
          */
         GLASS,
         /**
+         * A cutout on the block atlas whose block terrain draws with subsurface scattering,
+         * such as tall grass under a LabPBR pack: alpha-tested, through terrain's subsurface
+         * atlas material, so sunlight passes through it as through the placed block. No render
+         * phase encodes it; {@code RemixEntitySubmitter.atlasSurfaceMode} assigns it to geometry
+         * whose block item layer carries {@code EntityRenderContext.BLOCK_SUBSURFACE}.
+         */
+        SUBSURFACE,
+        /**
          * A cutout lying on another surface of its owner: alpha-tested, blended and
          * submitted as a no-offset decal, which the runtime folds into the surface
          * beneath. No render phase encodes it; {@code RemixEntitySubmitter.decalSurfaceMode}

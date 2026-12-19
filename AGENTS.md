@@ -166,7 +166,13 @@ doors, vines and tall plants and, with its fire effect, fire, it takes out of th
 terrain at the head of the block renderer, and the capture follows that (Terrain,
 below), so such a block is no longer drawn twice. Its snow and snowy grass lie
 only over the image, so they stay in the terrain (`PhysicsModSnow`), and the faces
-it shows against them are hidden again where the snow is a whole opaque block.
+it shows against them are hidden again where the snow is a whole opaque block. A
+block piece takes its block's terrain layer, as a held block does, so a glass's
+pieces are glass, not opaque (#35). A cut-out or solid block whose particle sprite
+terrain draws with subsurface scattering marks its pieces so
+(`EntityRenderContext.BLOCK_SUBSURFACE`), and they take terrain's subsurface
+atlas material (`SurfaceMode.SUBSURFACE`): the grass Pro swings around the player
+was lit as a bluish band against the grass beyond. A held block is not marked.
 
 Do not run Gradle while a client from the same checkout is up: staging can fail
 on locked DLLs or replace its live configuration. Stop the client or use another
