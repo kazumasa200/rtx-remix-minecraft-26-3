@@ -51,6 +51,8 @@ also part of every mod file name.
   (upstream #117)
 - A beacon's beam glows at night instead of turning as dark as the sky behind
   it (upstream #66)
+- Reloading resources no longer leaves unused copies of every block texture in
+  video memory (upstream #121)
 
 ## 0.4.0-pre.15 - 2026-12-18
 

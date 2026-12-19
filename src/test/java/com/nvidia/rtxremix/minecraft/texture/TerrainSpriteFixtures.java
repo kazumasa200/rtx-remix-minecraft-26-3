@@ -58,7 +58,6 @@ public final class TerrainSpriteFixtures {
             TextureAtlasSprite sprite = new TextureAtlasSprite(
                     BlockTextureManager.BLOCK_ATLAS_ID, contents, 64, 64, x, 16, 0) {};
             BlockTextureManager.SpriteEntry entry = new BlockTextureManager.SpriteEntry(x / 16, id, sprite);
-            entry.hasPBR = sss;
             entry.hasSSS = sss;
             return entry;
         }

@@ -693,8 +693,10 @@ column build retains each snapshot before submission and releases in its
 executor task's `finally`; the last release returns the buffers and makes the
 surfaces unreadable while the cached hashes stay readable for diffing.
 
-**Textures and atlases.** Atlas capture produces per-sprite materials plus
-atlas-level PBR, emissive, and luminance textures. Every atlas is stitched
+**Textures and atlases.** Atlas capture produces atlas-level materials plus
+atlas-level PBR, emissive, and luminance textures; a sprite carries its UV bounds
+and flags, never textures of its own, since a reload left each sprite's unread
+copies in the runtime's texture cache (upstream #121). Every atlas is stitched
 without a sprite border (`StitcherMixin`, `AtlasPadding`,
 `-Drtxremix.atlas.vanillaPadding` restores vanilla's): the runtime mips the
 whole atlas by halving it, and with no border the stitcher puts power-of-two
