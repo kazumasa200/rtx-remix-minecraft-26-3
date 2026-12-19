@@ -211,6 +211,8 @@ public class BlockTextureManager {
         public boolean hasPBR, hasSSS;
         /** Whether the sprite has texels in the emissive atlas. */
         public boolean hasEmission;
+        /** A glowing sprite's own colours and glow, for LOD glow copies; null when it does not glow. */
+        GlowTexels glow;
         float[] lightColor;
 
         SpriteEntry(int i, Identifier id, TextureAtlasSprite s) {
@@ -572,6 +574,12 @@ public class BlockTextureManager {
             NativeImage sI = labPBRVariants.loadVariant(se.id, "_s");
             NativeImage sssI = labPBRVariants.loadVariant(se.id, "_sss");
             try {
+                // Taken before the ambient occlusion below darkens the albedo, so the colours are the
+                // sprite's own, as the LOD mod copies them into its tiles.
+                boolean labGlow = sI != null && LabPBRConverter.hasEmissiveData(sI);
+                BuiltinEmission.Mask builtinGlow = labGlow ? null : BuiltinEmission.mask(se.id);
+                se.glow = labGlow || builtinGlow != null
+                        ? glowTexels(se, labGlow ? sI : null, builtinGlow, BuiltinEmission.gain(se.id)) : null;
                 if (nI != null) {
                     LabPBRConverter.blitNormal(normalAtlas, atlasW, nI, se.pixX, se.pixY, se.pixW, se.pixH);
                     LabPBRConverter.blitHeight(heightAtlas, atlasW, nI, se.pixX, se.pixY, se.pixW, se.pixH);
@@ -595,8 +603,7 @@ public class BlockTextureManager {
                     se.hasSSS = true;
                     hasAnySSS = true;
                 }
-                boolean needsEmissive = sI != null && LabPBRConverter.hasEmissiveData(sI);
-                if (needsEmissive) {
+                if (labGlow) {
                     LabPBRConverter.blitEmissive(emissiveAtlas, atlasW, albedoRGBA, sI,
                             se.pixX, se.pixY, se.pixW, se.pixH, 0f, BuiltinEmission.gain(se.id));
                     se.hasEmission = true;
@@ -1306,6 +1313,60 @@ public class BlockTextureManager {
             se.emissive = upload(api, p + "e", ed, w, h, TextureFormat.RGBA8_UNORM, TexturePurpose.COLOR);
             se.lightColor = computeLightColor(alb, ed, w, h);
         }
+    }
+
+    /**
+     * A glowing sprite's colours in ARGB and how strongly each texel glows, 0 to 255: the LOD
+     * terrain matches its glow copies against them, since the LOD mod's tiles do not say which
+     * sprite they came from (#46).
+     */
+    public record GlowTexels(int[] argb, byte[] glow) {}
+
+    /** The glow of a sprite's texels by its {@code _s} alpha, as the emissive atlas takes it, or by its built-in mask. */
+    private GlowTexels glowTexels(SpriteEntry se, NativeImage s, BuiltinEmission.Mask mask, float gain) {
+        int w = se.pixW, h = se.pixH;
+        int[] argb = new int[w * h];
+        byte[] glow = new byte[w * h];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int ai = ((se.pixY + y) * atlasW + se.pixX + x) * 4;
+                argb[y * w + x] = (albedoRGBA[ai + 3] & 0xFF) << 24 | (albedoRGBA[ai] & 0xFF) << 16
+                        | (albedoRGBA[ai + 1] & 0xFF) << 8 | albedoRGBA[ai + 2] & 0xFF;
+                float factor;
+                if (s != null) {
+                    int alpha = (s.getPixelABGR(x % s.getWidth(), y % s.getHeight()) >> 24) & 0xFF;
+                    factor = alpha < 255 ? Math.min(1f, alpha / 254f * gain) : 0f;
+                } else {
+                    factor = mask.factor((x + 0.5f) / w, (y + 0.5f) / h);
+                }
+                glow[y * w + x] = (byte) Math.round(Math.max(0f, Math.min(1f, factor)) * 255f);
+            }
+        }
+        return new GlowTexels(argb, glow);
+    }
+
+    /**
+     * A sprite's colours, its first frame as the LOD mod reads it, glowing nowhere: the faces of a
+     * lamp its pack leaves dark, such as a jack o'lantern's sides (#46). Null without an image.
+     */
+    public static GlowTexels darkTexels(TextureAtlasSprite sprite) {
+        NativeImage image = ((SpriteContentsAccessor) sprite.contents()).getImage();
+        if (image == null) return null;
+        int w = sprite.contents().width(), h = sprite.contents().height();
+        int[] argb = new int[w * h];
+        for (int y = 0; y < h; y++) {
+            for (int x = 0; x < w; x++) {
+                int abgr = image.getPixelABGR(x, y);
+                argb[y * w + x] = abgr & 0xFF00FF00 | (abgr & 0xFF) << 16 | abgr >> 16 & 0xFF;
+            }
+        }
+        return new GlowTexels(argb, new byte[w * h]);
+    }
+
+    /** Render thread, once the atlas is built. A glowing sprite's colours and glow, or null. */
+    public GlowTexels glowTexels(Identifier spriteId) {
+        SpriteEntry se = spriteById.get(spriteId);
+        return se != null ? se.glow : null;
     }
 
     private byte[] extractRGBA(int sx, int sy, int sw, int sh) {

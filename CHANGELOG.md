@@ -34,6 +34,10 @@ also part of every mod file name.
 - Physics Mod: the grass and flowers it swings let sunlight through as the
   placed plants do, so with a pack that gives them subsurface scattering they
   no longer show as a darker, bluer patch around the player (#35)
+- Distant Horizons: glowing blocks in the nearest LODs glow only where the
+  texture pack's emissive maps make the placed block glow, so a lantern's
+  flame glows and its frame does not. Their colours match the placed blocks
+  too: lava, glowstone and shroomlight had lost some of their red (#46)
 
 ## 0.4.0-pre.15 - 2026-12-18
 

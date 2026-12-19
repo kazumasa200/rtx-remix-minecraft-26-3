@@ -14,6 +14,7 @@ import com.nvidia.rtxremix.TexturePurpose;
 import com.nvidia.rtxremix.minecraft.asset.RemixTexture;
 import com.nvidia.rtxremix.minecraft.asset.RemixTextureStore;
 import com.nvidia.rtxremix.minecraft.util.DirectBufferPool;
+import it.unimi.dsi.fastutil.ints.Int2FloatOpenHashMap;
 
 import java.nio.ByteBuffer;
 import java.util.HashMap;
@@ -26,7 +27,10 @@ import java.util.Map;
  * holds only the ratio of each texel to the face's average, which the vertex colour carries. So
  * each tile a glowing quad names is copied here once per colour it comes in, each texel the
  * colour the ground's material would show there: the quad's colour scaled by the tile, times
- * the tile's texel.
+ * the tile's texel. A second copy holds what each texel gives off: the same colour times how
+ * strongly that colour glows on the blocks that give off light ({@link LodGlowTable}), so a
+ * lantern's flame glows and its frame only takes the flame's light, as the placed block does.
+ * Without a table, or for a colour it does not know, the texel glows whole, as before.
  *
  * <p>Mesh builders take slots on their own threads; the render thread uploads the slots taken
  * before it installs the meshes that name them ({@link #flush}). A slot is keyed by the
@@ -57,7 +61,10 @@ final class LodGlowTiles {
     private final Texels tiles;
     private final Map<Long, Integer> slots = new HashMap<>();
     private final ByteBuffer pixels;
+    private final ByteBuffer glowPixels;
     private RemixTexture texture;
+    private RemixTexture glowTexture;
+    private LodGlowTable table;
     private int count;
     /** Rows written since the last upload, or -1. */
     private int dirtyFirst = -1;
@@ -66,8 +73,34 @@ final class LodGlowTiles {
     LodGlowTiles(Texels tiles) {
         this.tiles = tiles;
         pixels = DirectBufferPool.acquire(SIZE);
-        for (int i = 0; i < SIZE; i++) pixels.put(i, (byte) 0);
+        glowPixels = DirectBufferPool.acquire(SIZE);
+        for (int i = 0; i < SIZE; i++) {
+            pixels.put(i, (byte) 0);
+            glowPixels.put(i, (byte) 0);
+        }
         pixels.limit(SIZE);
+        glowPixels.limit(SIZE);
+    }
+
+    /** Render thread. Whether the slots written from now on know how strongly their colours glow. */
+    synchronized boolean hasTable() {
+        return table != null;
+    }
+
+    /** Render thread, after a resource reload: the textures may differ, so the table is made anew. */
+    synchronized void dropTable() {
+        table = null;
+        slots.clear();
+    }
+
+    /**
+     * Render thread. The table slots written from now on read; null makes every texel glow whole.
+     * Slots written before are taken by no new build, which would show a copy made without the
+     * table: a build left running past a {@link #reset} takes slots after it.
+     */
+    synchronized void setTable(LodGlowTable table) {
+        this.table = table;
+        slots.clear();
     }
 
     static float u0(int slot) {
@@ -91,16 +124,18 @@ final class LodGlowTiles {
      * {@code scale}, taken now if need be; -1 once every slot is taken. The tile must be one
      * uploaded before the caller's build began, so its pixels stand. {@code cutOut} keeps the
      * tile's clear texels clear, for a quad that reads its own coordinates, a block model's; the
-     * LOD mod cuts no other quad, so for those every texel is kept.
+     * LOD mod cuts no other quad, so for those every texel is kept. {@code lamp} is a block that
+     * gives off light, whose texels glow by the table; lava, which the table does not hold,
+     * glows whole.
      */
-    synchronized int slot(int generation, int tile, int argb, float scale, boolean cutOut) {
-        long key = (cutOut ? 1L << 63 : 0L) | (long) (generation & 0x7FFFFF) << 40
+    synchronized int slot(int generation, int tile, int argb, float scale, boolean cutOut, boolean lamp) {
+        long key = (cutOut ? 1L << 63 : 0L) | (lamp ? 1L << 62 : 0L) | (long) (generation & 0x3FFFFF) << 40
                 | (long) (tile & 0xFFFF) << 24 | argb & 0xFFFFFFL;
         Integer known = slots.get(key);
         if (known != null) return known;
         if (count >= CAPACITY) return -1;
         int slot = count++;
-        write(slot, tile, LodTiles.scaled(argb, scale), cutOut);
+        write(slot, tile, argb, scale, cutOut, lamp ? table : null);
         slots.put(key, slot);
         int row = slot / SLOTS_PER_ROW;
         dirtyFirst = dirtyFirst < 0 ? row : Math.min(dirtyFirst, row);
@@ -108,50 +143,134 @@ final class LodGlowTiles {
         return slot;
     }
 
-    /** Each texel the colour the tile's ground draws there: the scaled colour times the texel. */
-    private void write(int slot, int tile, int scaled, boolean cutOut) {
-        int r = scaled >> 16 & 0xFF;
-        int g = scaled >> 8 & 0xFF;
-        int b = scaled & 0xFF;
+    /** The share of a copy's texels whose colour its sprite holds, below which the copy glows whole. */
+    static final float KNOWN_SHARE = 0.9f;
+    /** The LOD mod's largest ratio, twice the face's average; a texel it capped lost its colour. */
+    private static final float CAPPED = 1.985f;
+
+    /**
+     * Each texel the colour the tile's ground draws there, the quad's colour times the tile's
+     * factor, which the LOD mod gives the texel's own colour back with, cut to 255 only at the
+     * end; and what it gives off: that colour times its glow in the sprite of {@code table} that
+     * holds most of the copy's colours. A texel the LOD mod capped, or whose colour that sprite
+     * does not hold, glows whole, and so does every texel of a copy the sprite holds too little
+     * of, a block with no emissive map that only happens to share some colours with a lamp: a few
+     * of its texels gone dark would have mottled it.
+     */
+    private void write(int slot, int tile, int argb, float scale, boolean cutOut, LodGlowTable table) {
+        float r = (argb >> 16 & 0xFF) * scale;
+        float g = (argb >> 8 & 0xFF) * scale;
+        float b = (argb & 0xFF) * scale;
+        int[] colours = new int[TILE * TILE];
+        boolean[] capped = new boolean[TILE * TILE];
+        boolean[] counted = new boolean[TILE * TILE];
+        for (int y = 0; y < TILE; y++) {
+            for (int x = 0; x < TILE; x++) {
+                int texel = tiles.texel(tile, x, y);
+                float fr = (texel >>> 24) / 255f, fg = (texel >> 16 & 0xFF) / 255f, fb = (texel >> 8 & 0xFF) / 255f;
+                int i = y * TILE + x;
+                colours[i] = clamp(r * fr) << 16 | clamp(g * fg) << 8 | clamp(b * fb);
+                capped[i] = Math.max(fr, Math.max(fg, fb)) * scale > CAPPED;
+                counted[i] = !capped[i] && (texel & 0xFF) != 0;
+            }
+        }
+        LodGlowTable.Sprite sprite = table != null ? table.likeliest(colours, counted) : null;
+        float[] glows = new float[TILE * TILE];
+        Int2FloatOpenHashMap looked = new Int2FloatOpenHashMap();
+        int known = 0;
+        int total = 0;
+        for (int i = 0; i < glows.length; i++) {
+            // A texel cut out of a model's quad is never seen.
+            boolean seen = !capped[i] && (counted[i] || !cutOut);
+            if (sprite != null && seen) {
+                int rgb = colours[i];
+                if (!looked.containsKey(rgb)) looked.put(rgb, sprite.glow(rgb));
+                glows[i] = looked.get(rgb);
+            } else {
+                glows[i] = Float.NaN;
+            }
+            if (!counted[i]) continue;
+            total++;
+            if (!Float.isNaN(glows[i])) known++;
+        }
+        boolean whole = sprite == null || total == 0 || known < KNOWN_SHARE * total;
         int x0 = (slot % SLOTS_PER_ROW) * TILE;
         int y0 = (slot / SLOTS_PER_ROW) * TILE;
         for (int y = 0; y < TILE; y++) {
             int row = (y0 + y) * ROW_BYTES + x0 * 4;
             for (int x = 0; x < TILE; x++) {
-                int texel = tiles.texel(tile, x, y);
+                int i = y * TILE + x;
                 int at = row + x * 4;
-                pixels.put(at, (byte) Math.round(r * (texel >>> 24) / 255f));
-                pixels.put(at + 1, (byte) Math.round(g * (texel >> 16 & 0xFF) / 255f));
-                pixels.put(at + 2, (byte) Math.round(b * (texel >> 8 & 0xFF) / 255f));
-                pixels.put(at + 3, cutOut ? (byte) (texel & 0xFF) : (byte) -1);
+                int rgb = colours[i];
+                byte alpha = cutOut ? (byte) (tiles.texel(tile, x, y) & 0xFF) : (byte) -1;
+                pixels.put(at, (byte) (rgb >> 16));
+                pixels.put(at + 1, (byte) (rgb >> 8));
+                pixels.put(at + 2, (byte) rgb);
+                pixels.put(at + 3, alpha);
+                float glow = whole || Float.isNaN(glows[i]) ? 1f : glows[i];
+                glowPixels.put(at, (byte) Math.round((rgb >> 16 & 0xFF) * glow));
+                glowPixels.put(at + 1, (byte) Math.round((rgb >> 8 & 0xFF) * glow));
+                glowPixels.put(at + 2, (byte) Math.round((rgb & 0xFF) * glow));
+                glowPixels.put(at + 3, alpha);
             }
         }
     }
 
+    private static int clamp(float channel) {
+        return Math.min(255, Math.round(channel));
+    }
+
     /**
-     * Render thread. The texture, made on first use; null if it cannot be made. It holds every
-     * slot written so far.
+     * Render thread. The colours' texture, made with the glow's on first use; null if either
+     * cannot be made. Both hold every slot written so far.
      */
     synchronized RemixTexture texture() {
-        if (texture != null && !texture.isDeleted()) return texture;
-        // The store hands the creation data back to the pool once the texture exists.
-        ByteBuffer initial = DirectBufferPool.acquire(SIZE);
-        initial.put(0, pixels, 0, SIZE).limit(SIZE);
-        try {
-            texture = RemixTextureStore.get().create(new RemixTexture(WIDTH, HEIGHT,
-                    TextureFormat.RGBA8_UNORM, TexturePurpose.COLOR, initial));
-        } catch (RuntimeException e) {
-            texture = null;
-            return null;
+        return ensureTextures() ? texture : null;
+    }
+
+    /** Render thread. What each texel gives off, as {@link #texture}. */
+    synchronized RemixTexture glowTexture() {
+        return ensureTextures() ? glowTexture : null;
+    }
+
+    private boolean ensureTextures() {
+        if (texture != null && !texture.isDeleted() && glowTexture != null && !glowTexture.isDeleted()) return true;
+        destroy();
+        texture = create(pixels);
+        glowTexture = texture != null ? create(glowPixels) : null;
+        if (glowTexture == null) {
+            destroy();
+            return false;
         }
         dirtyFirst = -1;
         dirtyLast = -1;
-        return texture;
+        return true;
+    }
+
+    private static RemixTexture create(ByteBuffer source) {
+        // The store hands the creation data back to the pool once the texture exists.
+        ByteBuffer initial = DirectBufferPool.acquire(SIZE);
+        initial.put(0, source, 0, SIZE).limit(SIZE);
+        try {
+            return RemixTextureStore.get().create(new RemixTexture(WIDTH, HEIGHT,
+                    TextureFormat.RGBA8_UNORM, TexturePurpose.COLOR, initial));
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     /** Render thread, before installing meshes: uploads the slots taken since the last call. */
     synchronized void flush(RemixAPI api) {
-        if (dirtyFirst < 0 || texture == null || texture.isDeleted()) return;
+        if (dirtyFirst < 0 || texture == null || texture.isDeleted()
+                || glowTexture == null || glowTexture.isDeleted()) return;
+        TexturePatchInfo info = new TexturePatchInfo();
+        info.entries = new TextureBatchEntry[] {entry(texture, pixels), entry(glowTexture, glowPixels)};
+        api.updateTextureFromMemory(info);
+        dirtyFirst = -1;
+        dirtyLast = -1;
+    }
+
+    private TextureBatchEntry entry(RemixTexture target, ByteBuffer source) {
         TexturePatch patch = new TexturePatch();
         patch.dstX = 0;
         patch.dstY = dirtyFirst * TILE;
@@ -159,19 +278,19 @@ final class LodGlowTiles {
         patch.height = (dirtyLast - dirtyFirst + 1) * TILE;
         patch.rowPitch = ROW_BYTES;
         patch.format = TextureFormat.RGBA8_UNORM;
-        patch.pixelData = pixels.duplicate().position(patch.dstY * ROW_BYTES)
+        patch.pixelData = source.duplicate().position(patch.dstY * ROW_BYTES)
                 .limit((patch.dstY + patch.height) * ROW_BYTES).slice();
         TextureBatchEntry entry = new TextureBatchEntry();
-        entry.handle = texture.getHandle();
+        entry.handle = target.getHandle();
         entry.patches = new TexturePatch[] {patch};
-        TexturePatchInfo info = new TexturePatchInfo();
-        info.entries = new TextureBatchEntry[] {entry};
-        api.updateTextureFromMemory(info);
-        dirtyFirst = -1;
-        dirtyLast = -1;
+        return entry;
     }
 
-    /** Render thread, once no installed mesh names a slot: every slot is free again. */
+    /**
+     * Render thread, once no installed mesh names a slot: every slot is free again. The table
+     * stays, since only a reload brings other textures ({@link #dropTable}); made anew on every
+     * change of an LOD setting, a 128x pack's held the render thread 68 ms.
+     */
     synchronized void reset() {
         slots.clear();
         count = 0;
@@ -181,9 +300,18 @@ final class LodGlowTiles {
 
     /** One texel of a slot, red, green, blue and alpha from the high byte down. */
     synchronized int pixel(int slot, int x, int y) {
+        return read(pixels, slot, x, y);
+    }
+
+    /** What one texel of a slot gives off, as {@link #pixel}. */
+    synchronized int glowPixel(int slot, int x, int y) {
+        return read(glowPixels, slot, x, y);
+    }
+
+    private static int read(ByteBuffer source, int slot, int x, int y) {
         int at = ((slot / SLOTS_PER_ROW) * TILE + y) * ROW_BYTES + ((slot % SLOTS_PER_ROW) * TILE + x) * 4;
-        return (pixels.get(at) & 0xFF) << 24 | (pixels.get(at + 1) & 0xFF) << 16
-                | (pixels.get(at + 2) & 0xFF) << 8 | pixels.get(at + 3) & 0xFF;
+        return (source.get(at) & 0xFF) << 24 | (source.get(at + 1) & 0xFF) << 16
+                | (source.get(at + 2) & 0xFF) << 8 | source.get(at + 3) & 0xFF;
     }
 
     synchronized int count() {
@@ -193,6 +321,8 @@ final class LodGlowTiles {
     /** Render thread. Drops the texture; the slots written stay for the next one. */
     synchronized void destroy() {
         if (texture != null && !texture.isDeleted()) texture.destroy();
+        if (glowTexture != null && !glowTexture.isDeleted()) glowTexture.destroy();
         texture = null;
+        glowTexture = null;
     }
 }

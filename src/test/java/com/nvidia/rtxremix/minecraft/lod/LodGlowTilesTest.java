@@ -20,7 +20,7 @@ class LodGlowTilesTest {
     void aSlotHoldsTheColourTheGroundWouldShowThere() {
         LodGlowTiles glow = new LodGlowTiles(LodGlowTilesTest::texel);
 
-        int slot = glow.slot(0, 3, 0xFF402010, 2f, true);
+        int slot = glow.slot(0, 3, 0xFF402010, 2f, true, true);
 
         assertEquals(0, slot);
         // The colour doubled by the tile's scale, then times the texel, as the ground draws it.
@@ -32,8 +32,8 @@ class LodGlowTilesTest {
     void aBoxFaceKeepsEveryTexelOfItsTileWhereABlockModelCutsTheClearOnesOut() {
         LodGlowTiles glow = new LodGlowTiles(LodGlowTilesTest::texel);
 
-        int model = glow.slot(0, 3, 0xFF402010, 2f, true);
-        int face = glow.slot(0, 3, 0xFF402010, 2f, false);
+        int model = glow.slot(0, 3, 0xFF402010, 2f, true, true);
+        int face = glow.slot(0, 3, 0xFF402010, 2f, false, true);
 
         assertNotEquals(model, face);
         assertEquals(0x00, glow.pixel(model, 0, 0) & 0xFF);
@@ -44,21 +44,111 @@ class LodGlowTilesTest {
     void aTileInOneColourTakesOneSlotAndEachOtherColourOrGenerationAnother() {
         LodGlowTiles glow = new LodGlowTiles(LodGlowTilesTest::texel);
 
-        int first = glow.slot(0, 3, 0xFF402010, 1f, true);
-        assertEquals(first, glow.slot(0, 3, 0xFF402010, 1f, true));
-        assertNotEquals(first, glow.slot(0, 3, 0xFF102040, 1f, true), "another colour");
-        assertNotEquals(first, glow.slot(1, 3, 0xFF402010, 1f, true), "the LOD mod numbered its tiles anew");
+        int first = glow.slot(0, 3, 0xFF402010, 1f, true, true);
+        assertEquals(first, glow.slot(0, 3, 0xFF402010, 1f, true, true));
+        assertNotEquals(first, glow.slot(0, 3, 0xFF102040, 1f, true, true), "another colour");
+        assertNotEquals(first, glow.slot(1, 3, 0xFF402010, 1f, true, true), "the LOD mod numbered its tiles anew");
         assertEquals(3, glow.count());
 
         glow.reset();
-        assertEquals(0, glow.slot(0, 4, 0xFF000000, 1f, true), "a reset frees every slot");
+        assertEquals(0, glow.slot(0, 4, 0xFF000000, 1f, true, true), "a reset frees every slot");
+    }
+
+    @Test
+    void withoutATableEveryTexelGlowsInItsColour() {
+        LodGlowTiles glow = new LodGlowTiles(LodGlowTilesTest::texel);
+
+        int slot = glow.slot(0, 3, 0xFF402010, 2f, true, true);
+
+        assertEquals(glow.pixel(slot, 1, 0), glow.glowPixel(slot, 1, 0));
+    }
+
+    @Test
+    void aTexelGivesOffItsColourByHowStronglyThatColourGlows() {
+        LodGlowTiles glow = new LodGlowTiles(LodGlowTilesTest::texel);
+        LodGlowTable table = new LodGlowTable();
+        table.addDark(new int[] {0xFF804020});
+        glow.setTable(table);
+
+        int dark = glow.slot(0, 3, 0xFF804020, 1f, true, true);
+        assertEquals(0x804020FF, glow.pixel(dark, 1, 0), "the colour stays");
+        assertEquals(0x000000FF, glow.glowPixel(dark, 1, 0), "a colour that does not glow gives off nothing");
+
+        int unknown = glow.slot(0, 3, 0xFF204080, 1f, true, true);
+        assertEquals(glow.pixel(unknown, 1, 0), glow.glowPixel(unknown, 1, 0), "an unknown colour glows whole");
+
+        int lava = glow.slot(0, 3, 0xFF804020, 1f, true, false);
+        assertEquals(glow.pixel(lava, 1, 0), glow.glowPixel(lava, 1, 0), "lava does not read the table");
+
+        glow.reset();
+        int afterReset = glow.slot(0, 3, 0xFF804020, 1f, true, true);
+        assertEquals(0x000000FF, glow.glowPixel(afterReset, 1, 0), "a reset keeps the table");
+
+        glow.dropTable();
+        int afterReload = glow.slot(0, 3, 0xFF804020, 1f, true, true);
+        assertEquals(glow.pixel(afterReload, 1, 0), glow.glowPixel(afterReload, 1, 0), "a reload drops it");
+    }
+
+    @Test
+    void aColourBrighterThanTheQuadsKeepsItsChannelsPast255() {
+        // Glowstone's kind: the quad's colour times the tile's scale passes 255 in red and green,
+        // and the texel at half brings it back under; cut first, red came out at 128.
+        LodGlowTiles glow = new LodGlowTiles((tile, x, y) -> 0x808080FF);
+
+        int slot = glow.slot(0, 5, 0xFFC08040, 2f, false, true);
+
+        int pixel = glow.pixel(slot, 0, 0);
+        assertEquals(193, pixel >>> 24);
+        assertEquals(129, pixel >> 16 & 0xFF);
+        assertEquals(64, pixel >> 8 & 0xFF);
+    }
+
+    @Test
+    void aTexelTheLodModCappedGlowsWhole() {
+        // A lantern's flame: twice the face's average, past which the LOD mod keeps no colour.
+        LodGlowTiles glow = new LodGlowTiles(LodGlowTilesTest::texel);
+        LodGlowTable table = new LodGlowTable();
+        table.addDark(new int[] {0xFF804020});
+        glow.setTable(table);
+
+        int slot = glow.slot(0, 3, 0xFF402010, 2f, true, true);
+
+        assertEquals(glow.pixel(slot, 1, 0), glow.glowPixel(slot, 1, 0));
+    }
+
+    @Test
+    void aCopyTheTableKnowsTooLittleOfGlowsWhole() {
+        // Only the cut-out texel's colour is a lamp's that does not glow: one in 256 known.
+        LodGlowTiles glow = new LodGlowTiles(LodGlowTilesTest::texel);
+        LodGlowTable table = new LodGlowTable();
+        table.addDark(new int[] {0xFF402010});
+        glow.setTable(table);
+
+        int slot = glow.slot(0, 3, 0xFF804020, 1f, false, true);
+
+        assertEquals(glow.pixel(slot, 0, 0), glow.glowPixel(slot, 0, 0));
+        assertEquals(glow.pixel(slot, 1, 0), glow.glowPixel(slot, 1, 0));
+    }
+
+    @Test
+    void aCopyMadeBeforeTheTableIsNotTakenAgainAfterIt() {
+        LodGlowTiles glow = new LodGlowTiles(LodGlowTilesTest::texel);
+        int before = glow.slot(0, 3, 0xFF804020, 1f, true, true);
+        LodGlowTable table = new LodGlowTable();
+        table.addDark(new int[] {0xFF804020});
+        glow.setTable(table);
+
+        int after = glow.slot(0, 3, 0xFF804020, 1f, true, true);
+
+        assertNotEquals(before, after);
+        assertEquals(0x000000FF, glow.glowPixel(after, 1, 0));
     }
 
     @Test
     void pastItsCapacityAGlowingTileKeepsItsPlainColour() {
         LodGlowTiles glow = new LodGlowTiles(LodGlowTilesTest::texel);
-        for (int i = 0; i < LodGlowTiles.CAPACITY; i++) glow.slot(0, 1, i, 1f, true);
+        for (int i = 0; i < LodGlowTiles.CAPACITY; i++) glow.slot(0, 1, i, 1f, true, true);
 
-        assertEquals(-1, glow.slot(0, 2, 0, 1f, true));
+        assertEquals(-1, glow.slot(0, 2, 0, 1f, true, true));
     }
 }

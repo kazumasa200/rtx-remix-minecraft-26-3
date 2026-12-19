@@ -610,11 +610,27 @@ emission and the other glowing blocks at the LOD Light Glow setting's share of i
 and the translucent buffer is thin-walled glass tinted by the block's hue. Drawn as plain
 ground, glass stood as pale solid blocks and lava did not glow. A lava or glowing quad that
 names a tile glows in a copy of that tile instead (`LodGlowTiles`): each texel the colour the
-ground's material would show there, the quad's scaled colour times the tile, copied once per
-tile, colour and generation of the LOD mod's tiles, since the runtime multiplies no vertex
-colour into emission. Mesh builders take the copies on their threads and the render thread
-uploads them before it installs the meshes that name them. From the palette alone, a lamp in
-the nearest LODs was a bright box without its texture (#46). The LOD mod
+ground's material would show there, the quad's scaled colour times the tile, cut to 255 only
+at the end (cut first, lava and glowstone lost their red), copied once per tile, colour and
+generation of the LOD mod's tiles, since the runtime multiplies no vertex colour into
+emission. Mesh builders take the copies on their threads and the render thread uploads them
+before it installs the meshes that name them. From the palette alone, a lamp in the nearest
+LODs was a bright box without its texture (#46). A second copy holds what each texel gives
+off: its colour times how strongly that colour glows on the blocks that give off light, by
+the pack's emissive maps or this mod's built-in masks (`LodGlowTable`, from
+`BlockTextureManager.glowTexels`), with that block's other sprites glowing nowhere, as the
+placed block's do: a jack o'lantern's sides, which otherwise outshone its face. A lamp none of
+whose sprites glow, or only below a sixteenth, is left out and glows whole. The LOD mod's
+tiles do not say which sprite they came from, but its opaque texels are copied unchanged, so
+the copy's colours tell the sprite that holds most of them, on a tie the one with fewer
+colours, and each texel takes the strongest glow of its colour and those one off it in that
+sprite, whose brightest texel glows whole, as the whole copy did: a froglight's map glows at
+a quarter everywhere, and the LOD Light Glow share dimmed it again. The table is made again
+only after a resource reload (`LodGlowTiles.dropTable`); a 128x pack's takes 50 to 70 ms on
+the render thread. Lava, a texel the LOD mod capped at twice the face's average and a copy
+whose sprite holds under nine in ten of its texels glow whole. Glowing whole, a lantern's
+frame shone white (#46); looked up over every sprite at once, a 128x pack's 184,000 colours
+dotted lamps with dark texels. The LOD mod
 draws an area of many blocks as one of them, so a rooftop torch became a box
 several blocks across, which at the full emission lit the roofs around and
 bloomed to white. That share holds where a cell is one block; a coarser

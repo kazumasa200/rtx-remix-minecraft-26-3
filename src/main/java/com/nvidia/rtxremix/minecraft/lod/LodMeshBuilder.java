@@ -290,7 +290,7 @@ final class LodMeshBuilder {
                 Bucket textured = bucket.textured;
                 int usable = LodTiles.usable(tile, textured.tileScales);
                 int slot = usable > 0 ? textured.glowTiles.slot(textured.tileGeneration, usable, color,
-                        textured.tileScales[usable], ownUv) : -1;
+                        textured.tileScales[usable], ownUv, material == ILLUMINATED_MATERIAL) : -1;
                 if (slot >= 0) {
                     bucket = textured;
                     tile = slot;

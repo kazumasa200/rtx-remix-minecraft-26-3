@@ -346,6 +346,7 @@ public final class LodTerrain {
     /** Render thread, after a resource reload: the LOD mod's tiles are cut again from the new packs. */
     public void reloadTextures() {
         if (CAPTURE) DistantHorizonsCompat.reloadTiles();
+        if (glowTiles != null) glowTiles.dropTable();
         // This mod's own sections bake the block colours the packs paint.
         if (apiSections != null) apiSections.rebuildAll();
         clear();
@@ -732,6 +733,15 @@ public final class LodTerrain {
         RemixMaterial glow = textures != null ? glowMaterial(textures.terrainEmissionIntensity()) : null;
         RemixMaterial glowTile = textures != null && tiled != null
                 ? glowTileMaterial(textures.terrainEmissionIntensity()) : null;
+        if (glowTile != null && !glowTiles.hasTable() && textures.isInitialized()) {
+            // Before the builds below take slots, so they glow where the placed blocks do (#46).
+            long start = System.nanoTime();
+            LodGlowTable table = LodGlowTable.forLitBlocks(textures,
+                    Minecraft.getInstance().getModelManager().getBlockStateModelSet());
+            glowTiles.setTable(table);
+            LOGGER.info("LOD glow table: {} colours of the blocks that give off light, {} ms",
+                    table.size(), (System.nanoTime() - start) / 1_000_000);
+        }
 
         while (buildsInFlight < MAX_BUILDS_IN_FLIGHT && !buildQueue.isEmpty()) {
             LodSection section = buildQueue.poll();
@@ -1032,11 +1042,12 @@ public final class LodTerrain {
      */
     private RemixMaterial tiledGlow(float intensity, String name) {
         RemixTexture texture = glowTiles != null ? glowTiles.texture() : null;
-        if (texture == null) return null;
+        RemixTexture glow = glowTiles != null ? glowTiles.glowTexture() : null;
+        if (texture == null || glow == null) return null;
         try {
             MaterialInfo info = MaterialInfo.builder()
                     .albedoTexture(texture.getHandle())
-                    .emissiveTexture(texture.getHandle())
+                    .emissiveTexture(glow.getHandle())
                     .emissiveIntensity(intensity)
                     .filterMode(0)
                     .opaqueExt(MaterialInfoOpaqueEXT.builder()
@@ -1047,7 +1058,7 @@ public final class LodTerrain {
                             .alphaReferenceValue(LodTiles.CUTOUT_ALPHA_REFERENCE)
                             .build())
                     .build();
-            return RemixMaterialStore.get().create(new RemixMaterial(info, List.of(texture), null));
+            return RemixMaterialStore.get().create(new RemixMaterial(info, List.of(texture, glow), null));
         } catch (RuntimeException e) {
             LOGGER.error("Failed to create the LOD {} material", name, e);
             return null;
