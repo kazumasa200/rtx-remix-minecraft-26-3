@@ -131,6 +131,8 @@ public class BlockTextureManager {
     private final List<RemixTexture> managedTextures = new ArrayList<>();
     private final List<RemixMaterial> managedMaterials = new ArrayList<>();
     private RemixMaterial waterSurfaceMaterial;
+    /** A cauldron's water: the surface without open water's moving wave normals (upstream #163). */
+    private RemixMaterial waterStillSurfaceMaterial;
     /** The water's animated normals; null when they failed to build. */
     private WaterNormals waterNormals;
     private RemixMaterial waterCameraMediumMaterial;
@@ -893,6 +895,8 @@ public class BlockTextureManager {
     private void destroyWaterResources(RemixAPI api) {
         destroyManagedMaterial(waterSurfaceMaterial);
         waterSurfaceMaterial = null;
+        destroyManagedMaterial(waterStillSurfaceMaterial);
+        waterStillSurfaceMaterial = null;
         destroyManagedMaterial(waterCameraMediumMaterial);
         waterCameraMediumMaterial = null;
 
@@ -940,6 +944,17 @@ public class BlockTextureManager {
                             .build())
                     .build());
 
+            waterStillSurfaceMaterial = createMaterialViaStore(MaterialInfo.builder()
+                    .albedoTexture(waterWhiteTexture.getHandle())
+                    .filterMode(1)
+                    .translucentExt(MaterialInfoTranslucentEXT.builder()
+                            .refractiveIndex(waterIor)
+                            .transmittanceColor(waterTransmittanceR, waterTransmittanceG, waterTransmittanceB)
+                            .transmittanceMeasurementDistance(waterTransmittanceDistance)
+                            .useDiffuseLayer(false)
+                            .build())
+                    .build());
+
             waterCameraMediumMaterial = createMaterialViaStore(MaterialInfo.builder()
                     .albedoTexture(waterWhiteTexture.getHandle())
                     .filterMode(1)
@@ -954,7 +969,8 @@ public class BlockTextureManager {
                             .build())
                     .build());
 
-            if (waterSurfaceMaterial != null && waterCameraMediumMaterial != null) {
+            if (waterSurfaceMaterial != null && waterStillSurfaceMaterial != null
+                    && waterCameraMediumMaterial != null) {
                 LOGGER.info("Water surface and camera-medium materials created "
                                 + "(ior={}, surfaceTransmittance=({}, {}, {}), distance={}, "
                                 + "cameraTransmittance={}, cameraDistance={}, tileSize={})",
@@ -973,6 +989,8 @@ public class BlockTextureManager {
     }
 
     public RemixMaterial getWaterSurfaceMaterial() { return waterSurfaceMaterial; }
+
+    public RemixMaterial getStillWaterSurfaceMaterial() { return waterStillSurfaceMaterial; }
 
     /**
      * The rain puddles' normals, the raindrop rings over {@link WaterNormals#PUDDLE_TILE_BLOCKS},
@@ -1209,7 +1227,8 @@ public class BlockTextureManager {
             return false;
         }
         buildWaterMaterials(api);
-        return waterSurfaceMaterial != null && waterCameraMediumMaterial != null;
+        return waterSurfaceMaterial != null && waterStillSurfaceMaterial != null
+                && waterCameraMediumMaterial != null;
     }
 
     /** The atlas material that samples the emissive atlas, for a sprite that has texels there. */
@@ -1557,6 +1576,7 @@ public class BlockTextureManager {
             destroyWaterResources(api);
         } else {
             waterSurfaceMaterial = null;
+            waterStillSurfaceMaterial = null;
             waterCameraMediumMaterial = null;
             waterWhiteTexture = null;
         }

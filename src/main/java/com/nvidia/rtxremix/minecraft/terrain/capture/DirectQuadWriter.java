@@ -396,6 +396,22 @@ public final class DirectQuadWriter {
         bb.writeQuad(positions, 0, uvs, 0, nx, ny, nz, color, boundsMin, boundsMax);
     }
 
+    /** The bucket of water that stays still, a cauldron's: the water material without moving waves. */
+    public static final String STILL_WATER_BUCKET = "water_still";
+
+    /**
+     * Writes a water quad that stays still, such as a cauldron's water level, to its own
+     * bucket, so it takes the water material without open water's animated wave normals
+     * (upstream #163).
+     */
+    public void writeStillWaterQuad(float[] positions, float[] uvs, float nx, float ny, float nz,
+                                    int color, String renderLayer) {
+        int cat = isBlendedLayer(renderLayer) ? ChunkManager.CAT_TRANSLUCENT : ChunkManager.CAT_SOLID;
+        BucketBuffer bb = getBucket(cat, STILL_WATER_BUCKET, RedstoneEmission.NONE);
+        bb.writeQuad(positions, 0, uvs, 0, nx, ny, nz, color,
+                HardcodedVertex.packHalf2x16(0, 0), HardcodedVertex.packHalf2x16(1, 1));
+    }
+
     /**
      * Runs overlay detection on staged quads and flushes them all to
      * the appropriate bucket buffers. Call once per block after all

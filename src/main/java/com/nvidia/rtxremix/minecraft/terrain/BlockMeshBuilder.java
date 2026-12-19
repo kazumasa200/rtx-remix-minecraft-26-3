@@ -398,6 +398,7 @@ public final class BlockMeshBuilder {
         String baseName = isSss ? bucketKey.substring(0, bucketKey.length() - 4) : bucketKey;
 
         if ("water".equals(baseName)) return tex.getWaterSurfaceMaterial();
+        if (DirectQuadWriter.STILL_WATER_BUCKET.equals(baseName)) return tex.getStillWaterSurfaceMaterial();
 
         int layerType = BlockTextureManager.layerType(baseName);
         if (emission.isDust()) {

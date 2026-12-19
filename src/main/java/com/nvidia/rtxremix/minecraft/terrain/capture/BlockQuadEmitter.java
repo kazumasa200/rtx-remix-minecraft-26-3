@@ -793,10 +793,11 @@ public final class BlockQuadEmitter {
 
     /**
      * Emits the staged quad in {@code tempPositions} as RTX water instead of an
-     * atlas-textured face, so a cauldron's water matches the lake outside. The
-     * water material tiles in world space, so the UVs come from the vertex
-     * positions along the face's dominant axes, exactly as the fluid path maps
-     * its top and side faces.
+     * atlas-textured face, so a cauldron's water has the lake's colour and
+     * refraction, but still: open water's moving wave normals rippled it and drew
+     * a dark pattern drifting across it beside a torch (upstream #163). The UVs
+     * come from the vertex positions along the face's dominant axes, as the fluid
+     * path maps its top and side faces.
      */
     private void emitBlockWaterQuad(float nx, float ny, float nz, int color, String layerName) {
         float tileSize = BlockTextureManager.getWaterTileSize();
@@ -828,8 +829,7 @@ public final class BlockQuadEmitter {
             tempUvs[v * 2] = originU + (tempUvs[v * 2] - blockU) / tileSize;
             tempUvs[v * 2 + 1] = originW + (tempUvs[v * 2 + 1] - blockW) / tileSize;
         }
-        writer.writeFluidQuad(tempPositions, tempUvs, nx, ny, nz, color,
-                null, 0, 0, 1, 1, layerName, texManager);
+        writer.writeStillWaterQuad(tempPositions, tempUvs, nx, ny, nz, color, layerName);
     }
 
     // --- FRAPI model path ---

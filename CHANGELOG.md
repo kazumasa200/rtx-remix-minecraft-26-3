@@ -61,6 +61,8 @@ also part of every mod file name.
 - Far from spawn, where the scene origin moves every few thousand blocks, the
   indirect light no longer starts over at each move: the runtime moves its
   scene and history along (upstream #136)
+- Water in a cauldron stays still instead of rippling like open water
+  (upstream #163)
 
 ## 0.4.0-pre.15 - 2026-12-18
 
