@@ -1,0 +1,13 @@
+{
+    "required": false,
+    "minVersion": "0.8",
+    "package": "com.nvidia.rtxremix.minecraft.compat.betterend.mixin",
+    "plugin": "com.nvidia.rtxremix.minecraft.compat.betterend.BetterEndMixinPlugin",
+    "compatibilityLevel": "JAVA_25",
+    "client": [
+        "BetterEndSkyRendererMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 0
+    }
+}

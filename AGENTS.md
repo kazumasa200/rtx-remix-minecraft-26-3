@@ -136,6 +136,15 @@ shadow, so while RTX is on its own check for a shader pack answers yes
 (`compat/spatialgui/`, `rtx-remix-renderer.spatialgui.mixins.json`, named by
 string with `require = 0`) and it leaves both off, as it does under Iris (#45).
 
+Better End is not a dependency either. It draws its End sky at Fabric's
+START_MAIN into the opaque terrain pass with no depth test, for the terrain
+drawn after it to paint over. While Minecraft's terrain draws are skipped
+(`RtxRemixMod.isRasterTerrainSkipped`: Sodium's whenever it captures, vanilla's
+while Remix draws the world) that terrain never comes, and the sky lay over the
+Remix image, terrain and hand included, so its draw is cancelled then
+(`compat/betterend/`, `rtx-remix-renderer.betterend.mixins.json`, named by
+string with `require = 0`). The End then shows this mod's own sky (#49).
+
 Physics Mod 3.2.8 for 26.3 is compile-only and never bundled; Physics Mod Pro
 reports the same version and ships the same renderer classes. Its conditional
 `rtx-remix-renderer.physicsmod.mixins.json` applies only to 3.2.8
@@ -286,7 +295,10 @@ callbacks remain allocated while live windows or classes can invoke them.
 **Sky.** `SkyRenderer` branches on the dimension's sky type: the End keeps a
 constant dark dome and a skyless dimension a black one with no sky ambient, and
 both withdraw the Unbound clouds, whose last field the lens otherwise went on
-drawing above the Nether's roof (#43). In
+drawing above the Nether's roof (#43). The first frame after the game starts
+reads no sky type, since vanilla makes its sky renderer only once it draws a
+level, so a constant dome is filled again when its constant changes
+(`fixedDomeRadiance`): kept, a world joined in the End showed a black sky. In
 the Overworld, `AtmosphericSkyGenerator` computes the atmosphere with compute
 shaders (`sky_atmosphere.comp`) into the texture of a Remix dome light, which
 primary rays that miss show as the visible sky: Rayleigh scattering, aerosols

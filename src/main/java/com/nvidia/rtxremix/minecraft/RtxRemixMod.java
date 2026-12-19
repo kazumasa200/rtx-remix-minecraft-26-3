@@ -14,6 +14,7 @@ import com.nvidia.rtxremix.minecraft.terrain.LocalChunkBatchPacing;
 import com.nvidia.rtxremix.minecraft.terrain.ClientLightSnapshots;
 import com.nvidia.rtxremix.minecraft.terrain.ClientLightSnapshotPolicy;
 import com.nvidia.rtxremix.minecraft.terrain.ChunkManager;
+import com.nvidia.rtxremix.minecraft.terrain.sodium.SodiumCapture;
 import com.nvidia.rtxremix.minecraft.sky.SkyRenderer;
 import com.nvidia.rtxremix.minecraft.settings.RtxSettingsStore;
 import com.nvidia.rtxremix.minecraft.settings.RtxSettingsScreen;
@@ -124,6 +125,7 @@ public class RtxRemixMod implements ClientModInitializer {
     private static final String DOCS_SHOT_SET = "docs";
 
     private static RtxRemixMod instance;
+    private static final boolean SODIUM_INSTALLED = FabricLoader.getInstance().isModLoaded("sodium");
     static public RemixRenderer renderer;
     private static RtxSettings rtxSettings;
     private static RtxSettingsStore rtxSettingsStore;
@@ -2509,6 +2511,16 @@ public class RtxRemixMod implements ClientModInitializer {
                 && mod != null
                 && mod.getRenderer() != null
                 && mod.getRenderer().isInitialized();
+    }
+
+    /**
+     * Whether Minecraft's own terrain draws are skipped: Sodium's whenever it captures for
+     * Remix, whatever the world toggle, and vanilla's while Remix draws the world. A draw
+     * that counts on that terrain painting over it then stays in the main target, which is
+     * laid over the Remix image (#49).
+     */
+    public static boolean isRasterTerrainSkipped() {
+        return SODIUM_INSTALLED ? SodiumCapture.enabled() : isRemixWorldRendering();
     }
 
     public static boolean isEntitiesActive() {

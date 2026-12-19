@@ -42,6 +42,7 @@ import com.nvidia.rtxremix.minecraft.light.LightManager;
 import com.nvidia.rtxremix.minecraft.logic.ConfLayerDriver;
 import com.nvidia.rtxremix.minecraft.profiling.ProfileScope;
 import com.nvidia.rtxremix.minecraft.util.DirectBufferPool;
+import org.jspecify.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -160,6 +161,8 @@ public class SkyRenderer {
     private final RemixRenderer renderer;
     private ClientLevel currentWorld;
     private RemixTexture skyTextureAsset;
+    /** The constant the dome texture was filled with, or null when the atmosphere wrote it. */
+    private float @Nullable [] fixedDomeRadiance;
     private RemixLight skyDomeLightAsset;
     private long overcastTextureHandle;
     private RemixLight overcastDomeLightAsset;
@@ -362,14 +365,26 @@ public class SkyRenderer {
     /**
      * Publishes a dome of one constant radiance through the atmospheric dome's texture and
      * light, and an ambient rect of the same radiance, so a black sky publishes no ambient. The
-     * texture is filled once per world and never dispatches the atmosphere compute.
+     * texture is filled again only when the world or its constant changes, and never dispatches
+     * the atmosphere compute.
      */
     private void renderFixedSky(RemixAPI api, float[] radiance) {
+        if (fixedDomeRadiance != null && radiance != fixedDomeRadiance) {
+            // The first frame after the game starts reads no sky, since vanilla makes its sky
+            // renderer only once it draws a level, and fills the dome black. Kept, a world
+            // joined in the End showed a black sky until the next change of dimension.
+            destroyAsset(skyTextureAsset);
+            skyTextureAsset = null;
+        }
         if (skyTextureAsset == null || !skyTextureAsset.isAlive()) {
+            // The dome light holds the texture, so it is made again with it.
+            destroyAsset(skyDomeLightAsset);
+            skyDomeLightAsset = null;
             destroyAsset(skyTextureAsset);
             ByteBuffer pixels = DirectBufferPool.acquire(AtmosphericSkyGenerator.OUTPUT_BYTES);
             fillFixedDome(pixels, radiance);
             skyTextureAsset = createSkyTexture(pixels);
+            fixedDomeRadiance = radiance;
         }
         publishSkyDome(api);
         publishSkyAmbient(api, radiance[0], radiance[1], radiance[2]);
@@ -552,6 +567,7 @@ public class SkyRenderer {
             } else {
                 updateAtmosphericTexture(api, pixelBuf);
             }
+            fixedDomeRadiance = null;
         }
     }
 
@@ -1132,6 +1148,7 @@ public class SkyRenderer {
         skyDomeLightAsset = null;
         destroyAsset(skyTextureAsset);
         skyTextureAsset = null;
+        fixedDomeRadiance = null;
         atmosphericTexturePatch.pixelData = null;
         destroyAsset(overcastDomeLightAsset);
         overcastDomeLightAsset = null;

@@ -11,6 +11,14 @@ also part of every mod file name.
 
 ## Unreleased
 
+### Fixed
+
+- Better End: its End sky no longer draws over the terrain and your hand with
+  RTX on. While RTX is on, the End shows this mod's own dark sky instead of
+  Better End's nebula (#49)
+- The End no longer shows a black sky when a world is joined there right after
+  the game starts; it stayed black until the next change of dimension (#49)
+
 ## 0.4.0-pre.15 - 2026-12-18
 
 ### Added
