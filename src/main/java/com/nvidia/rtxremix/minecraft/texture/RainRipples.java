@@ -29,7 +29,12 @@ public final class RainRipples {
     private static final float RING_SPEED = 0.7f;    // blocks per second
     private static final float LIFETIME = 0.55f;     // seconds
     private static final float WAVELENGTH = 0.2f;    // blocks
-    private static final float AMPLITUDE = 0.016f;   // blocks of surface height
+    /**
+     * Blocks of surface height. Until the normals took the runtime's hemisphere encoding
+     * ({@link OctahedralNormal}), it read the rings at 0.7 of their slope; 0.016 at that reading
+     * is what the rings were tuned to.
+     */
+    private static final float AMPLITUDE = 0.016f * 0.70710677f;
     private static final float BASE_WIDTH = 0.05f;   // blocks
     private static final float WIDTH_GROWTH = 0.15f; // added width per block of radius
 
@@ -93,12 +98,12 @@ public final class RainRipples {
         for (int i = 0; i < full.length / 2; i++) {
             // An upper-hemisphere normal is proportional to (px, py, 1 - |px| - |py|); scaling its
             // slopes by s scales px and py by s and re-projects onto the octahedron.
-            float px = decode(full[i * 2]), py = decode(full[i * 2 + 1]);
+            float px = OctahedralNormal.x(full[i * 2], full[i * 2 + 1]);
+            float py = OctahedralNormal.y(full[i * 2], full[i * 2 + 1]);
             float z = Math.max(0f, 1f - Math.abs(px) - Math.abs(py));
             float sx = px * scale, sy = py * scale;
             float norm = Math.abs(sx) + Math.abs(sy) + z;
-            rgba[i * 4] = encode(sx / norm);
-            rgba[i * 4 + 1] = encode(sy / norm);
+            OctahedralNormal.put(rgba, i * 4, sx / norm, sy / norm);
             rgba[i * 4 + 2] = 0;
             rgba[i * 4 + 3] = (byte) 0xFF;
         }
@@ -164,17 +169,8 @@ public final class RainRipples {
                 // The normal (-sx, -sy, 1), projected onto the octahedron |x| + |y| + |z| = 1.
                 float norm = Math.abs(sx) + Math.abs(sy) + 1f;
                 int i = z * framePx + x;
-                normals[i * 2] = encode(-sx / norm);
-                normals[i * 2 + 1] = encode(-sy / norm);
+                OctahedralNormal.put(normals, i * 2, -sx / norm, -sy / norm);
             }
         }
-    }
-
-    private static float decode(byte component) {
-        return (component & 0xFF) / 127.5f - 1f;
-    }
-
-    private static byte encode(float component) {
-        return (byte) Math.round((component * 0.5f + 0.5f) * 255f);
     }
 }

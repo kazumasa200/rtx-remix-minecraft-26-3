@@ -92,7 +92,7 @@ public final class WaterNormals {
     private static final long RIPPLE_SEED = 0x52414E44L;
     /** Rain strength change that redraws a held frame. */
     private static final float STRENGTH_EPSILON = 0.02f;
-    /** An octahedral red-green pair's slopes, x and y, by the pair as {@code red << 8 | green}. */
+    /** An octahedral red-green pair's slopes, x and y, by the pair as {@code red << 8 | green} ({@link OctahedralNormal}). */
     private static final float[] SLOPE_X = new float[65536];
     private static final float[] SLOPE_Y = new float[65536];
 
@@ -101,8 +101,8 @@ public final class WaterNormals {
             for (int green = 0; green < 256; green++) {
                 // An upper-hemisphere normal is proportional to (px, py, 1 - |px| - |py|), so
                 // its slopes are px / pz and py / pz.
-                float x = red / 127.5f - 1f;
-                float y = green / 127.5f - 1f;
+                float x = OctahedralNormal.x((byte) red, (byte) green);
+                float y = OctahedralNormal.y((byte) red, (byte) green);
                 float z = Math.max(1.0e-3f, 1f - Math.abs(x) - Math.abs(y));
                 SLOPE_X[red << 8 | green] = x / z;
                 SLOPE_Y[red << 8 | green] = y / z;
@@ -291,8 +291,7 @@ public final class WaterNormals {
                 }
                 float norm = Math.abs(sx) + Math.abs(sy) + 1f;
                 int out = (j * PUDDLE_SIZE + i) * 4;
-                rgba[out] = encode(sx / norm);
-                rgba[out + 1] = encode(sy / norm);
+                OctahedralNormal.put(rgba, out, sx / norm, sy / norm);
                 rgba[out + 2] = 0;
                 rgba[out + 3] = (byte) 0xFF;
             }
@@ -354,8 +353,7 @@ public final class WaterNormals {
                 // The sum projected back onto the octahedron.
                 float norm = Math.abs(sx) + Math.abs(sy) + 1f;
                 int out = (j * SIZE + i) * 4;
-                rgba[out] = encode(sx / norm);
-                rgba[out + 1] = encode(sy / norm);
+                OctahedralNormal.put(rgba, out, sx / norm, sy / norm);
                 rgba[out + 2] = 0;
                 rgba[out + 3] = (byte) 0xFF;
             }
@@ -506,10 +504,6 @@ public final class WaterNormals {
             }
         }
         return frames;
-    }
-
-    private static byte encode(float component) {
-        return (byte) Math.round((component * 0.5f + 0.5f) * 255f);
     }
 
     /** Straight-up normals in the runtime's octahedral encoding, {@code size} texels across. */

@@ -23,8 +23,8 @@ class RainRipplesTest {
         for (int frame = 0; frame < RainRipples.FRAMES; frame++) {
             RIPPLES.writeNormals(frame, 1f, rgba);
             for (int i = 0; i < rgba.length; i += 4) {
-                float x = (rgba[i] & 0xFF) / 127.5f - 1f;
-                float y = (rgba[i + 1] & 0xFF) / 127.5f - 1f;
+                float x = OctahedralNormal.x(rgba[i], rgba[i + 1]);
+                float y = OctahedralNormal.y(rgba[i], rgba[i + 1]);
                 float z = 1f - Math.abs(x) - Math.abs(y);
                 assertTrue(z > 0.3f, "normals point out of the water");
                 assertEquals((byte) 0xFF, rgba[i + 3]);
