@@ -58,6 +58,9 @@ also part of every mod file name.
 - LabPBR normal and specular maps are kept out of every atlas, not only the
   block and item atlases, so they no longer tint particles and entity textures
   beside them at a distance (upstream #114, #131)
+- Far from spawn, where the scene origin moves every few thousand blocks, the
+  indirect light no longer starts over at each move: the runtime moves its
+  scene and history along (upstream #136)
 
 ## 0.4.0-pre.15 - 2026-12-18
 

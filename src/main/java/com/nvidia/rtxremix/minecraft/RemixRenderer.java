@@ -534,6 +534,7 @@ public class RemixRenderer {
 
             initialized = true;
             RuntimeOptionCheck.run(remixApi, gameDir);
+            SceneSpace.followWith(this::moveRuntimeOrigin);
             LOGGER.info("RTX Remix renderer initialized successfully!");
 
         } catch (RemixException e) {
@@ -884,9 +885,26 @@ public class RemixRenderer {
      */
     private void followSceneOrigin() {
         if (!RemixInstanceStore.get().syncToOrigin()) return;
-        if (lightManager != null) lightManager.resetRadianceCaches();
+        boolean followed = SceneSpace.runtimeFollowed();
+        if (lightManager != null && !followed) lightManager.resetRadianceCaches();
         SceneSpace.Origin origin = SceneSpace.current();
-        LOGGER.info("Scene origin moved to ({}, {})", origin.x(), origin.z());
+        LOGGER.info("Scene origin moved to ({}, {}){}", origin.x(), origin.z(),
+                followed ? ", and the runtime's with it" : "");
+    }
+
+    /**
+     * Moves the runtime's world origin to the scene origin, so the runtime carries its scene and
+     * history along; false, and logged, when it refuses.
+     */
+    private boolean moveRuntimeOrigin(int x, int z) {
+        try {
+            remixApi.setWorldOrigin(x, 0, z);
+            return true;
+        } catch (RemixException e) {
+            LOGGER.warn("The runtime refused to move its world origin ({}): from now on the radiance "
+                    + "caches start over at each move of the scene origin", e.getMessage());
+            return false;
+        }
     }
 
     /**
@@ -1961,6 +1979,7 @@ public class RemixRenderer {
     }
 
     private void shutdownRemixApi() {
+        SceneSpace.followWith(null);
         if (remixApi != null) {
             try {
                 remixApi.shutdown();

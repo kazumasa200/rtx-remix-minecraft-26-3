@@ -60,6 +60,18 @@ public final class SceneSpace {
     private static volatile Origin current = new Origin(0, 0, 0, false);
     private static volatile boolean debugOffset;
 
+    /** Moves the runtime's own world origin (Remix's {@code SetWorldOrigin}). */
+    @FunctionalInterface
+    public interface RuntimeOrigin {
+        /** Whether the runtime moved its origin to (x, 0, z), carrying everything submitted before. */
+        boolean move(int x, int z);
+    }
+
+    private static RuntimeOrigin runtimeOrigin;
+    /** False once the runtime refused a move: its origin then no longer matches this one. */
+    private static boolean runtimeInStep = true;
+    private static long followedEpoch;
+
     private SceneSpace() {
     }
 
@@ -85,10 +97,39 @@ public final class SceneSpace {
 
     /**
      * Moves the origin if the camera calls for it. Once a frame, before anything is captured,
-     * so every position of a frame is taken against one origin.
+     * so every position of a frame is taken against one origin. While the runtime keeps in
+     * step, the move goes through it too, here and not where the frame is submitted: what the
+     * frame captures in between is already in the new origin's coordinates.
      */
     public static void advance(double cameraX, double cameraZ) {
-        current = next(current, cameraX, cameraZ, debugOffset);
+        Origin next = next(current, cameraX, cameraZ, debugOffset);
+        if (next != current && runtimeOrigin != null && runtimeInStep) {
+            runtimeInStep = runtimeOrigin.move(next.x, next.z);
+            if (runtimeInStep) followedEpoch = next.epoch;
+        }
+        current = next;
+    }
+
+    /**
+     * Render thread, once the runtime has started, with what moves its origin; null when it goes.
+     * Every later move goes through the runtime as well, which carries the retained instances,
+     * the lights, the camera and its temporal history along (upstream #136), so its radiance
+     * caches need not start over. A fresh runtime's origin is zero, so it is first brought to
+     * this one. Once it refuses a move, as it does with {@code rtx.gpuResidentScene} off, it is
+     * asked no more, since its origin no longer matches.
+     */
+    public static void followWith(RuntimeOrigin origin) {
+        runtimeOrigin = origin;
+        if (origin == null) return;
+        Origin now = current;
+        runtimeInStep = (now.x == 0 && now.z == 0) || origin.move(now.x, now.z);
+        if (runtimeInStep) followedEpoch = now.epoch;
+    }
+
+    /** Whether the runtime moved along with the origin's last move, or the origin never moved. */
+    public static boolean runtimeFollowed() {
+        long epoch = current.epoch;
+        return epoch == 0 || followedEpoch == epoch;
     }
 
     public static boolean debugOffset() {

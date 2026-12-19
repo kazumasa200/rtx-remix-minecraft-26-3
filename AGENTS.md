@@ -286,8 +286,14 @@ moves `RemixInstanceStore.syncToOrigin` re-sends every one in the scene,
 staged and retiring terrain pages included, since the camera moves with the
 origin. Terrain block lights are built again as they are drawn
 (`TerrainLight.behindOrigin`), and the particle payload, prepared a frame
-earlier, is drawn shifted by the whole blocks the origin moved. The radiance
-caches, keyed on scene positions, start over. Culling, raycasts, the lens,
+earlier, is drawn shifted by the whole blocks the origin moved. The move goes
+through the runtime's own `SetWorldOrigin` as well (upstream #136), at the same
+head of `GameRenderer.extract`, since what the frame captures after it is in the
+new coordinates: the runtime carries its retained instances, lights, camera and
+temporal history along, so its radiance caches keep their light. Once the runtime
+refuses a move, as it does with `rtx.gpuResidentScene` off, its origin no longer
+matches and it is asked no more; the radiance caches, keyed on scene positions,
+then start over at each move. Culling, raycasts, the lens,
 flare sources and texture coordinates stay in world space. The Debug page's
 Offset Scene Origin moves the origin 4096 blocks even near spawn: anything
 handed over in world coordinates then vanishes, and toggling it runs a move.

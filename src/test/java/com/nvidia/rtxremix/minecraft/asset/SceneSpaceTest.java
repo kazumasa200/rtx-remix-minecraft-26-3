@@ -19,6 +19,7 @@ class SceneSpaceTest {
 
     @AfterEach
     void backToSpawn() {
+        SceneSpace.followWith(null);
         SceneSpace.setDebugOffset(false);
         SceneSpace.advance(0, 0);
     }
@@ -77,5 +78,47 @@ class SceneSpaceTest {
         SceneSpace.advance(41746.4, 41564.3);
         assertTrue(instance.behindOrigin(SceneSpace.epoch()));
         assertThrows(IllegalStateException.class, () -> instance.setTransform(Transform.identity()));
+    }
+
+    @Test
+    void aMoveGoesThroughTheRuntimeWhichThenKeepsItsCaches() {
+        java.util.List<int[]> moves = new java.util.ArrayList<>();
+        SceneSpace.followWith((x, z) -> moves.add(new int[] {x, z}));
+
+        SceneSpace.advance(100, 100);
+        assertEquals(0, moves.size(), "no move near spawn");
+        assertTrue(SceneSpace.runtimeFollowed());
+
+        SceneSpace.advance(41746.4, 41564.3);
+        assertEquals(1, moves.size());
+        assertEquals(SceneSpace.current().x(), moves.get(0)[0]);
+        assertEquals(SceneSpace.current().z(), moves.get(0)[1]);
+        assertTrue(SceneSpace.runtimeFollowed());
+    }
+
+    @Test
+    void aRefusedMoveStopsTheRuntimeBeingAskedAgain() {
+        int[] asked = {0};
+        SceneSpace.followWith((x, z) -> {
+            asked[0]++;
+            return false;
+        });
+
+        SceneSpace.advance(41746.4, 41564.3);
+        assertFalse(SceneSpace.runtimeFollowed(), "the caches start over");
+        SceneSpace.advance(41746.4 + 7000, 41564.3);
+        assertEquals(1, asked[0]);
+        assertFalse(SceneSpace.runtimeFollowed());
+    }
+
+    @Test
+    void aRuntimeStartedFarFromSpawnIsFirstBroughtToTheOrigin() {
+        SceneSpace.advance(41746.4, 41564.3);
+        java.util.List<int[]> moves = new java.util.ArrayList<>();
+        SceneSpace.followWith((x, z) -> moves.add(new int[] {x, z}));
+
+        assertEquals(1, moves.size());
+        assertEquals(SceneSpace.current().x(), moves.get(0)[0]);
+        assertTrue(SceneSpace.runtimeFollowed());
     }
 }
