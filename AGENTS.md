@@ -239,7 +239,10 @@ A sprite source appended to every atlas (`LabPBRSidecarFilter`,
 one whose name is another sprite's in the atlas plus the suffix and which has a
 texture file of its own, so vanilla's `sga_n` glyph and an alias a `single`
 source names so stay. The mod reads those maps from the resources directly.
-Filters in `atlases/blocks.json` and `items.json` covered only those two atlases.
+Filters in `atlases/blocks.json` and `items.json` also drop a `_n`, `_s` or `_sss`
+sprite of those two atlases by name alone (`PbrAtlasFilterTest`), since vanilla
+names none of their textures so: a pack's sidecar for a texture that no longer
+exists has no base for the sprite source to find, and SPBR 22.5 ships eighteen.
 
 ## Architecture
 
