@@ -25,6 +25,8 @@ also part of every mod file name.
 
 - The RTX Remix runtime moves to 2555bbc3, a build with dxvk-remix main merged
   in, and the mod to its Remix API, 0.19.0 (upstream #132, #160)
+- The developer tools require Pillow 13.0, which fixes the CVEs reported
+  against 12.3 (upstream #120)
 
 ### Fixed
 
