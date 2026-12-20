@@ -106,11 +106,15 @@ public class SkyRenderer {
     /** Sky ambient rect light: Y position just above the 1.18+ overworld build limit (y=320). */
     private static final float SKY_AMBIENT_RECT_Y = 325.0f;
     /**
-     * Sky ambient rect light: half-size in blocks, so it covers 8000 blocks from the scene
-     * origin ({@link SceneSpace}), which the camera never leaves by more than 6144; centred on
-     * world zero, it stopped covering the camera 8000 blocks out.
+     * Sky ambient rect light: half-size in blocks, so it covers 8000 blocks around the camera.
+     * It is centred over the camera, not a fixed point: the runtime lights the ground from it
+     * by less the farther the ground lies from its centre, so centred on the scene origin
+     * ({@link SceneSpace}) it left the ground at night half as bright 4500 blocks out as near
+     * the origin, and centred on world zero it stopped covering the camera 8000 blocks out.
      */
     private static final float SKY_AMBIENT_RECT_HALF_SIZE = 8000.0f;
+    /** Blocks the sky ambient rect's centre moves by, so it holds still under a camera that walks. */
+    private static final double SKY_AMBIENT_RECT_STEP = 256.0;
     /**
      * Constant sky for the End, in the atmospheric dome's radiance units: vanilla end_sky.png's
      * mean chroma under its 0xFF282828 vertex tint, at the luminance of that tint (40/255) times
@@ -167,6 +171,8 @@ public class SkyRenderer {
     private long overcastTextureHandle;
     private RemixLight overcastDomeLightAsset;
     private RemixLight skyAmbientRectLight;
+    /** Where the camera stood for this frame's sky, which the sky ambient rect is centred over. */
+    private double ambientCameraX, ambientCameraZ;
     private RemixTexture sunTextureAsset;
     private RemixTexture moonTextureAsset;
     private RemixMaterial sunMaterialAsset;
@@ -256,6 +262,8 @@ public class SkyRenderer {
         }
 
         RemixAPI api = renderer.getRemixApi();
+        ambientCameraX = cameraPos.x;
+        ambientCameraZ = cameraPos.z;
         float[] fixedRadiance = fixedSkyRadiance(SkyFrame.sky().skybox);
         if (fixedRadiance == null) {
             renderAtmosphericSky(api, world, cameraPos, tickDelta);
@@ -611,7 +619,8 @@ public class SkyRenderer {
         }
 
         LightInfoRectEXT rectExt = LightInfoRectEXT.builder()
-                .position(0.0f, SKY_AMBIENT_RECT_Y, 0.0f)
+                .position(SceneSpace.x(snapAmbient(ambientCameraX)), SKY_AMBIENT_RECT_Y,
+                        SceneSpace.z(snapAmbient(ambientCameraZ)))
                 .xAxis(1, 0, 0)
                 .xSize(SKY_AMBIENT_RECT_HALF_SIZE)
                 .yAxis(0, 0, 1)
@@ -635,6 +644,11 @@ public class SkyRenderer {
         if (skyAmbientRectLight.isAlive()) {
             skyAmbientRectLight.draw(api);
         }
+    }
+
+    /** A world coordinate on the {@link #SKY_AMBIENT_RECT_STEP} grid nearest it. */
+    static double snapAmbient(double coordinate) {
+        return Math.round(coordinate / SKY_AMBIENT_RECT_STEP) * SKY_AMBIENT_RECT_STEP;
     }
 
     static float skyAmbientMultiplier(float sunHeight) {

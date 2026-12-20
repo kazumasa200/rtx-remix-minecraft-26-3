@@ -83,6 +83,9 @@ also part of every mod file name.
 - A Copper Beacon held in first person shines from the beacon in your hand,
   centred where you look, instead of from beside you with its spot cut off.
   It had lost its place in 0.4.0-pre.8
+- At night and in the End, the ground no longer turns half as dark once you
+  are a few thousand blocks from spawn: the sky's soft light stays over you
+  wherever you go
 
 ## 0.4.0-pre.15 - 2026-12-18
 
