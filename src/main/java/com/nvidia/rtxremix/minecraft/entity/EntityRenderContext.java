@@ -263,9 +263,18 @@ public final class EntityRenderContext {
         return boneCounter > 0 ? boneCounter - 1 : -1;
     }
 
-    /** Marks subsequent first-person transforms as belonging to {@code hand}. */
+    /**
+     * Marks subsequent first-person transforms as belonging to {@code hand}. Set by
+     * {@code HeldItemRendererMixin} while a hand submits, kept with each node submitted
+     * meanwhile and set again while {@link VanillaFeatureCapture} builds that node, which is
+     * when its bones are pushed.
+     */
     public void setActiveHand(InteractionHand hand) {
         activeHand = hand;
+    }
+
+    public InteractionHand getActiveHand() {
+        return activeHand;
     }
 
     public void clearActiveHand() {

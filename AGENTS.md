@@ -982,10 +982,10 @@ submitting it. The port first gave renderers a collector of its own that redid
 each feature renderer, and none of that ran (#29, #30). Submits are
 built in the order they arrived, not grouped as vanilla groups them, since a
 layer's index is its first use and an overlay is painted onto the layer before it.
-What an item submit knows of its item, the terrain layer of a block item and
-whether a held torch is out, is kept with each node it submitted and set again
-while that node is built (`VanillaFeatureCapture`), since the item's submit has
-returned by then. Glass and translucent blocks drawn from the block atlas as
+What an item submit knows of its item, the terrain layer of a block item,
+whether a held torch is out and the first-person hand holding it, is kept with
+each node it submitted and set again while that node is built
+(`VanillaFeatureCapture`), since the item's submit has returned by then. Glass and translucent blocks drawn from the block atlas as
 entities, held, dropped, framed or another mod's pieces, take a thin-walled copy
 of their terrain material (`BlockTextureManager.getEntityAtlasMaterial`), so a
 small one keeps its block's tint: absorbed over the distance through it, a stained

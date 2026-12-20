@@ -29,6 +29,7 @@ import net.minecraft.client.renderer.feature.phase.FeatureRenderPhase;
 import net.minecraft.client.renderer.feature.submit.SubmitNode;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.InteractionHand;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -67,12 +68,14 @@ public final class VanillaFeatureCapture implements FeatureRenderPhase.Output {
     private static final List<FeatureRenderPhase<?>> ORDERED_PHASES = new ArrayList<>();
     /**
      * The item each node in {@link #ORDERED} was submitted for, as the render context had it
-     * then: its block-item layer and whether it is a doused held item. The feature renderers
-     * build a node only in {@link #drain}, after the item's submit has returned and cleared
-     * them, so they are set again for each node as it is built.
+     * then: its block-item layer, whether it is a doused held item, and the first-person hand
+     * holding it. The feature renderers build a node only in {@link #drain}, after the item's
+     * submit has returned and cleared them, so they are set again for each node as it is
+     * built: a hand's bones are named for it as they are pushed.
      */
     private static int[] orderedBlockItemLayer = new int[64];
     private static boolean[] orderedDoused = new boolean[64];
+    private static InteractionHand[] orderedHand = new InteractionHand[64];
 
     private final SubmitNodeStorage storage = new SubmitNodeStorage();
     private final RemixVertexConsumerProvider provider;
@@ -101,10 +104,12 @@ public final class VanillaFeatureCapture implements FeatureRenderPhase.Output {
             if (i == orderedBlockItemLayer.length) {
                 orderedBlockItemLayer = Arrays.copyOf(orderedBlockItemLayer, i * 2);
                 orderedDoused = Arrays.copyOf(orderedDoused, i * 2);
+                orderedHand = Arrays.copyOf(orderedHand, i * 2);
             }
             EntityRenderContext context = EntityRenderContext.get();
             orderedBlockItemLayer[i] = context.getBlockItemLayer();
             orderedDoused[i] = context.isHeldItemDoused();
+            orderedHand[i] = context.getActiveHand();
             ORDERED.add(submit);
             ORDERED_PHASES.add(phase);
         }
@@ -165,12 +170,14 @@ public final class VanillaFeatureCapture implements FeatureRenderPhase.Output {
                 if (!skipped.contains(ORDERED_PHASES.get(i))) {
                     itemContext.setBlockItemLayer(orderedBlockItemLayer[i]);
                     itemContext.setHeldItemDoused(orderedDoused[i]);
+                    itemContext.setActiveHand(orderedHand[i]);
                     accept(ORDERED.get(i), true);
                 }
             }
         } finally {
             itemContext.setBlockItemLayer(EntityRenderContext.NO_BLOCK_ITEM);
             itemContext.setHeldItemDoused(false);
+            itemContext.clearActiveHand();
             target = null;
             discard();
         }

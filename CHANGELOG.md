@@ -80,6 +80,9 @@ also part of every mod file name.
 - Physics Mod: its rain slants in the wind with RTX on as it does with RTX off,
   instead of lying across the sky. Every particle is drawn as it draws itself,
   so another mod's particles that turn their own way keep it too
+- A Copper Beacon held in first person shines from the beacon in your hand,
+  centred where you look, instead of from beside you with its spot cut off.
+  It had lost its place in 0.4.0-pre.8
 
 ## 0.4.0-pre.15 - 2026-12-18
 
