@@ -399,12 +399,15 @@ class NativeExtractorTest {
     void aWriteThatFailsPartwayLeavesTheLiveFileAndNoStagingFile(@TempDir Path tmp) throws IOException {
         Path bundled = Files.writeString(tmp.resolve("bundled.conf"), "new default, long enough to be cut");
         Path live = Files.writeString(tmp.resolve("live.conf"), "previous");
+        // Fails on every read once cut: InputStream.read(byte[]) swallows a failure after its first
+        // byte, and a stream that then read on wrote hundreds of gigabytes before it failed again.
         NativeExtractor.FileOpener cutShort = file -> new InputStream() {
             private int left = 5;
 
             @Override
             public int read() throws IOException {
-                if (left-- == 0) throw new IOException("cut short");
+                if (left == 0) throw new IOException("cut short");
+                left--;
                 return 'x';
             }
         };
