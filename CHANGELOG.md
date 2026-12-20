@@ -73,6 +73,9 @@ also part of every mod file name.
   ground or in an item frame let the light through as their placed blocks do
   and take their placed block's tint, instead of drawing as an opaque frame.
   They had lost their placed block's material in 0.4.0-pre.8
+- Physics Mod: its rain slants in the wind with RTX on as it does with RTX off,
+  instead of lying across the sky. Every particle is drawn as it draws itself,
+  so another mod's particles that turn their own way keep it too
 
 ## 0.4.0-pre.15 - 2026-12-18
 

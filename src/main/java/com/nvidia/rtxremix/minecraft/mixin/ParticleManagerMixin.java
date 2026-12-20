@@ -6,6 +6,7 @@ package com.nvidia.rtxremix.minecraft.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.nvidia.rtxremix.minecraft.particle.ParticleQuadCapture;
 import com.nvidia.rtxremix.minecraft.particle.RemixParticleRenderer;
 import com.nvidia.rtxremix.minecraft.profiling.ParticleTickProfiler;
 import com.nvidia.rtxremix.minecraft.profiling.ProfileScope;
@@ -80,11 +81,18 @@ public abstract class ParticleManagerMixin {
     private ParticleGroupRenderState rtxremix$noteRemixDrawnState(
             ParticleGroup<?> group, Frustum frustum, Camera camera, float partialTick,
             Operation<ParticleGroupRenderState> original) {
-        ParticleGroupRenderState state = original.call(group, frustum, camera, partialTick);
-        if (group == particles.get(ParticleRenderType.SINGLE_QUADS)) {
-            RemixParticleRenderer.noteRemixDrawnState(state);
+        boolean singleQuads = group == particles.get(ParticleRenderType.SINGLE_QUADS);
+        if (!singleQuads) {
+            return original.call(group, frustum, camera, partialTick);
         }
-        return state;
+        ParticleQuadCapture.beginGroup(camera);
+        try {
+            ParticleGroupRenderState state = original.call(group, frustum, camera, partialTick);
+            RemixParticleRenderer.noteRemixDrawnState(state);
+            return state;
+        } finally {
+            ParticleQuadCapture.endGroup();
+        }
     }
 
     private static void rtxremix$openScope(ThreadLocal<ProfileScope> holder, ProfileScope scope) {

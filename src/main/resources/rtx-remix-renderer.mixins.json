@@ -65,6 +65,8 @@
         "ParticleResourcesAccessor",
         "ParticleStateMixin",
         "PreferredGraphicsApiMixin",
+        "QuadParticleGroupMixin",
+        "QuadParticleRenderStateMixin",
         "RebuildTaskMixin",
         "RenderSectionRegionAccessor",
         "RenderStateOwnerMixin",

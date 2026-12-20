@@ -5,6 +5,7 @@
 package com.nvidia.rtxremix.minecraft.mixin;
 
 import com.nvidia.rtxremix.minecraft.profiling.ParticleTickProfiler;
+import com.nvidia.rtxremix.minecraft.particle.ParticleQuadCapture;
 import com.nvidia.rtxremix.minecraft.particle.RemixParticleStateAccess;
 import com.nvidia.rtxremix.minecraft.RtxRemixMod;
 import net.minecraft.client.particle.Particle;
@@ -35,6 +36,7 @@ public abstract class ParticleStateMixin implements RemixParticleStateAccess {
 
     private Object rtxremix$particleBucket;
     private int rtxremix$particleSlot = -1;
+    private ParticleQuadCapture.Quad rtxremix$capturedQuad;
 
     @Redirect(
         method = "move(DDD)V",
@@ -80,6 +82,16 @@ public abstract class ParticleStateMixin implements RemixParticleStateAccess {
     @Override
     public void rtxremix$setParticleSlot(int slot) {
         rtxremix$particleSlot = slot;
+    }
+
+    @Override
+    public ParticleQuadCapture.Quad rtxremix$getCapturedQuad() {
+        return rtxremix$capturedQuad;
+    }
+
+    @Override
+    public void rtxremix$setCapturedQuad(ParticleQuadCapture.Quad quad) {
+        rtxremix$capturedQuad = quad;
     }
 
     private static boolean rtxremix$canFastPathAirCollision(

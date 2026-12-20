@@ -109,6 +109,9 @@ public class RemixParticleRenderer {
     private int lastCapacityCount;
     private int lastMeshUpdateCount;
     private long frameCounter;
+    /** Scratch for {@link #writeCapturedQuad}; only the particle worker writes quads. */
+    private final float[] capturedCorners = new float[12];
+    private final float[] capturedNormal = new float[3];
     /** The scene origin the frame being prepared writes its vertices against. */
     private SceneSpace.Origin preparingOrigin = SceneSpace.current();
 
@@ -218,21 +221,28 @@ public class RemixParticleRenderer {
                     Math.max(spriteMinU, spriteMaxU),
                     Math.max(spriteMinV, spriteMaxV));
 
-            float u0 = billboard.invokeGetMinU();
-            float v0 = billboard.invokeGetMinV();
-            float u1 = billboard.invokeGetMaxU();
-            float v1 = billboard.invokeGetMaxV();
-
             int slot = bucket.assignSlot(particle, frame);
             if (slot < 0) continue;
 
             // Alpha stays the particle's own; a held puff is drawn at a lower
             // alpha, see HeldItemSmoke.OPACITY for why the two are not one value.
-            int color = ParticleTint.isSoot(particle)
-                    ? packColor(ParticleTint.SOOT_GREY, ParticleTint.SOOT_GREY, ParticleTint.SOOT_GREY, billboard.getAlpha())
-                    : packColor(billboard.getRed(), billboard.getGreen(), billboard.getBlue(), billboard.getAlpha());
-            writeParticleQuad(bucket.vertexBuffer, slot, pa, billboard,
-                    tickDelta, billboardBasis, u0, v0, u1, v1, color, boundsMin, boundsMax, origin);
+            boolean soot = ParticleTint.isSoot(particle);
+            ParticleQuadCapture.Quad captured = ParticleQuadCapture.latest(particle);
+            if (captured != null) {
+                int color = soot
+                        ? packColor(ParticleTint.SOOT_GREY, ParticleTint.SOOT_GREY, ParticleTint.SOOT_GREY,
+                                (captured.color >>> 24) / 255f)
+                        : captured.color;
+                writeCapturedQuad(bucket.vertexBuffer, slot, captured, color, boundsMin, boundsMax, origin);
+            } else {
+                int color = soot
+                        ? packColor(ParticleTint.SOOT_GREY, ParticleTint.SOOT_GREY, ParticleTint.SOOT_GREY, billboard.getAlpha())
+                        : packColor(billboard.getRed(), billboard.getGreen(), billboard.getBlue(), billboard.getAlpha());
+                writeParticleQuad(bucket.vertexBuffer, slot, pa, billboard, tickDelta, billboardBasis,
+                        billboard.invokeGetMinU(), billboard.invokeGetMinV(),
+                        billboard.invokeGetMaxU(), billboard.invokeGetMaxV(),
+                        color, boundsMin, boundsMax, origin);
+            }
             bucket.dirty = true;
             particlesThisFrame++;
         }
@@ -469,6 +479,27 @@ public class RemixParticleRenderer {
         putActiveVertex(vertices, base + STRIDE, px + s00 - s01, py + s10 - s11, pz + z00 - z01, basis.nx, basis.ny, basis.nz, u1, v1, color);
         putActiveVertex(vertices, base + STRIDE * 2, px + s00 + s01, py + s10 + s11, pz + z00 + z01, basis.nx, basis.ny, basis.nz, u1, v0, color);
         putActiveVertex(vertices, base + STRIDE * 3, px - s00 + s01, py - s10 + s11, pz - z00 + z01, basis.nx, basis.ny, basis.nz, u0, v0, color);
+        writeAtlasBounds(vertices, base, boundsMin, boundsMax);
+    }
+
+    /**
+     * Writes the quad the particle handed vanilla's render state ({@link ParticleQuadCapture}):
+     * its own facing, roll, size, sprite and colour, at the camera it was extracted for.
+     */
+    private void writeCapturedQuad(ByteBuffer vertices, int slot, ParticleQuadCapture.Quad quad, int color,
+                                   int boundsMin, int boundsMax, SceneSpace.Origin origin) {
+        double px = ParticleQuadCapture.cameraX() + quad.x - origin.x();
+        double py = ParticleQuadCapture.cameraY() + quad.y;
+        double pz = ParticleQuadCapture.cameraZ() + quad.z - origin.z();
+        float[] c = capturedCorners;
+        float[] n = capturedNormal;
+        ParticleQuadCapture.corners(quad.qx, quad.qy, quad.qz, quad.qw, quad.scale, c);
+        ParticleQuadCapture.normal(quad.qx, quad.qy, quad.qz, quad.qw, n);
+        int base = slot * VERTEX_BYTES_PER_PARTICLE;
+        putActiveVertex(vertices, base, px + c[0], py + c[1], pz + c[2], n[0], n[1], n[2], quad.u0, quad.v1, color);
+        putActiveVertex(vertices, base + STRIDE, px + c[3], py + c[4], pz + c[5], n[0], n[1], n[2], quad.u1, quad.v1, color);
+        putActiveVertex(vertices, base + STRIDE * 2, px + c[6], py + c[7], pz + c[8], n[0], n[1], n[2], quad.u1, quad.v0, color);
+        putActiveVertex(vertices, base + STRIDE * 3, px + c[9], py + c[10], pz + c[11], n[0], n[1], n[2], quad.u0, quad.v0, color);
         writeAtlasBounds(vertices, base, boundsMin, boundsMax);
     }
 

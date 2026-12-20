@@ -958,7 +958,12 @@ trail the scene by exactly one frame. Only `SINGLE_QUADS` particles are
 captured, and only that group's vanilla submit is skipped (`ParticleManagerMixin`
 notes its extracted state, `WorldRendererMixin` skips it): item pickups, elder
 guardians and a mod's own particle groups submit as vanilla does, and skipping
-every group had left them out of the image. Item-atlas particles are
+every group had left them out of the image. Each is drawn as the quad it
+handed vanilla's render state that frame, with its own facing, roll, size, sprite
+and colour (`ParticleQuadCapture`, `QuadParticleGroupMixin`), so a mod's particle
+that faces its own way keeps it: rebuilt as a camera-facing billboard, Physics
+Mod's rain lay across the sky. One outside the frustum, which vanilla does not
+extract, is drawn as that billboard. Item-atlas particles are
 alpha-tested. Vanilla particle colours are
 lightmap tints, not albedos, and the runtime lights a blended particle from the
 radiance cache with no self-shadowing, so `ParticleTint` draws soot near-black
