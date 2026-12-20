@@ -5,6 +5,7 @@
 package com.nvidia.rtxremix.minecraft;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.nvidia.rtxremix.core.CrashReportTags;
 import com.nvidia.rtxremix.core.RuntimeHome;
 import com.nvidia.rtxremix.CameraInfo;
 import com.nvidia.rtxremix.CameraInfoParameterizedEXT;
@@ -64,6 +65,7 @@ import com.nvidia.rtxremix.minecraft.entity.RenderStateOwner;
 import com.nvidia.rtxremix.minecraft.cloud.CloudRenderer;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.SharedConstants;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -360,6 +362,17 @@ public class RemixRenderer {
                 LOGGER.warn("rtxremix.crashDumpDetail is on: a crash dump in crash\\ can include "
                         + "the launcher's access token, so keep it private");
             }
+
+            // The runtime's crash reports name the game after the executable, java.exe; these
+            // tags say which mod release, Minecraft version and loader it was (upstream #133).
+            // Written before startup(), so the runtime has them when it first reads its options,
+            // and before RTXREMIX_EXTRA_RTXCONF, which may override them.
+            String crashReportTags = CrashReportTags.optionValue(
+                    FabricLoader.getInstance().getModContainer("rtx-remix-renderer")
+                            .map(mod -> mod.getMetadata().getVersion().getFriendlyString()).orElse(null),
+                    SharedConstants.getCurrentVersion().name(), "fabric");
+            LOGGER.info("Crash report tags: {}", crashReportTags);
+            remixApi.setConfigVariable(CrashReportTags.OPTION, crashReportTags);
 
             // RTXREMIX_EXTRA_RTXCONF="rtx.a=1;rtx.b=true" applies arbitrary rtx.conf
             // overrides for this session. Applied before startup() so options that

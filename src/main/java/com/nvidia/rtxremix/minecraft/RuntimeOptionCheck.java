@@ -32,6 +32,7 @@ final class RuntimeOptionCheck {
     static final List<String> SET_IN_CODE = List.of(
             "rtx.autoExposure.evMaxValue",
             "rtx.autoExposure.evMinValue",
+            "rtx.crashReporting.sentryTags",
             "rtx.graphicsPreset",
             "rtx.localtonemap.exposure",
             "rtx.localtonemap.highlights",

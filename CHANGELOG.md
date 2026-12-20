@@ -27,6 +27,8 @@ also part of every mod file name.
   in, and the mod to its Remix API, 0.19.0 (upstream #132, #160)
 - The developer tools require Pillow 13.0, which fixes the CVEs reported
   against 12.3 (upstream #120)
+- The runtime's crash reports name this mod, its version and build, the
+  Minecraft version and the loader, instead of javaw.exe (upstream #133)
 
 ### Fixed
 
