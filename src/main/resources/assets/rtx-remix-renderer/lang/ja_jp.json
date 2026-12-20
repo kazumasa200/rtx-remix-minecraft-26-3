@@ -75,6 +75,7 @@
   "rtxremix.settings.group.skyLook": "空の見た目",
   "rtxremix.settings.group.clouds": "雲",
   "rtxremix.settings.group.blockLights": "ブロックの光",
+  "rtxremix.settings.group.heldLights": "手に持つ光",
   "rtxremix.settings.group.tonemapping": "トーンマッピング",
   "rtxremix.settings.group.eyeAdaptation": "明るさへの順応",
   "rtxremix.settings.group.lens": "レンズ",
@@ -184,6 +185,8 @@
   "rtxremix.setting.blockLights.furnaces": "火の入ったかまど",
   "rtxremix.setting.blockLights.sculkSensors": "スカルクセンサー",
   "rtxremix.setting.blockLights.multiplier.tip": "このブロックの光の通常の明るさに掛ける倍率です。オフで消え、1.00× で想定の明るさになります。変更はこの画面を閉じたときに反映されます。",
+  "rtxremix.setting.heldLights.underwaterFlames": "水中の松明",
+  "rtxremix.setting.heldLights.underwaterFlames.tip": "オフのとき、手に持った松明は水に潜ると消えます。火は水の中では燃えないからです。代わりにランタンを持っていきましょう。",
 
   "rtxremix.setting.materials.terrainEmission": "ブロックの発光の強さ",
   "rtxremix.setting.materials.terrainEmission.tip": "光るブロックの表面が出す光に掛ける倍率です。オフで発光が消え、1.00× で想定の明るさになります。松明などのブロックの光は変わりません。",

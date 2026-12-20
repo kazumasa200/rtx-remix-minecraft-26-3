@@ -918,6 +918,7 @@ public class RtxRemixMod implements ClientModInitializer {
                         .executes(context -> {
                             boolean allowed = !HeldLightState.areFlamesAllowedUnderwater();
                             HeldLightState.setFlamesAllowedUnderwater(allowed);
+                            saveRtxSettings();
                             context.getSource().sendFeedback(Component.literal(
                                     "Held flames under water: " + (allowed ? "ALLOWED" : "EXTINGUISHED")));
                             return 1;

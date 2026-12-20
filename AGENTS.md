@@ -977,6 +977,14 @@ submitting it. The port first gave renderers a collector of its own that redid
 each feature renderer, and none of that ran (#29, #30). Submits are
 built in the order they arrived, not grouped as vanilla groups them, since a
 layer's index is its first use and an overlay is painted onto the layer before it.
+What an item submit knows of its item, the terrain layer of a block item and
+whether a held torch is out, is kept with each node it submitted and set again
+while that node is built (`VanillaFeatureCapture`), since the item's submit has
+returned by then. Glass and translucent blocks drawn from the block atlas as
+entities, held, dropped, framed or another mod's pieces, take a thin-walled copy
+of their terrain material (`BlockTextureManager.getEntityAtlasMaterial`), so a
+small one keeps its block's tint: absorbed over the distance through it, a stained
+glass item showed almost no colour.
 Text submits go to the capture's own layout and the End portal's faces to
 `EndPortalFaces` (`SpecialSubmits`); blob shadows, outlines, crumbling overlays, the water mask and
 gizmos are left unbuilt. `ModelPart.translateAndRotate` is vanilla's too: the
@@ -1070,7 +1078,9 @@ spring (`FirstPersonShadowModelPlacement`), since its arm and held item in the
 light lay a hand's shadow ahead of the player. `HeldLightState` is the one
 decision on whether a held item's lit element is burning: the local player's
 Toggle Held Lights key puts out everything in their own hands, and by default an
-open flame goes out for any holder whose eyes are under water. When the time of
+open flame goes out for any holder whose eyes are under water. A torch's own
+texture glows, so an item whose flame is out is drawn through the atlas material
+with its emission off (`SurfaceMode.DOUSED`). When the time of
 day jumps by more
 than a hundredth of a day in one frame, `LightManager` clears the runtime's
 radiance caches (`rtx.spatiallyHashedRadianceCache.resetHistory`, and
@@ -1231,8 +1241,9 @@ diluting the sampler's candidate pool.
   owns a dynamic articulated light, and a static rule would light it twice
   (`LightManager`, `CopperBeaconBlockEntityRenderer`).
 - Whether a held item's lit element burns is decided once, in `HeldLightState`;
-  the flame, the smoke, the hand light, and the held beam all consult it
-  (`HeldItemEffectsRenderer`, `LightManager`).
+  the flame, the smoke, the hand light, the held beam, and the glow of the
+  item's own texture all consult it (`HeldItemEffectsRenderer`, `LightManager`,
+  `ItemStackRenderStateMixin`).
 - A terrain light's cull is the decision not to draw it this frame, never the
   end of the light: its registration and hash stand until its block goes, and
   only its native light comes and goes with being drawn, so ReSTIR meets the

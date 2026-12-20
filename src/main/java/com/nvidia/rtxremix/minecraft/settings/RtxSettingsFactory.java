@@ -8,6 +8,7 @@ import com.nvidia.rtxremix.RemixAPI;
 import com.nvidia.rtxremix.RemixException;
 import com.nvidia.rtxremix.minecraft.asset.SceneSpace;
 import com.nvidia.rtxremix.minecraft.light.BlockLightIntensityControls;
+import com.nvidia.rtxremix.minecraft.light.HeldLightState;
 import com.nvidia.rtxremix.minecraft.texture.BlockTextureManager;
 import com.nvidia.rtxremix.minecraft.terrain.ChunkManager;
 import com.nvidia.rtxremix.minecraft.terrain.capture.BlockQuadEmitter;
@@ -296,6 +297,8 @@ public final class RtxSettingsFactory {
                     control::set));
         }
 
+        list.add(underwaterFlames());
+
         // --- Materials ---
         BlockTextureManager textures = renderer.getTextureManager();
         list.add(RtxSetting.ofFloat(
@@ -392,6 +395,20 @@ public final class RtxSettingsFactory {
                 UnfocusedFramerateLimit.DEFAULT,
                 UnfocusedFramerateLimit::get, UnfocusedFramerateLimit::set)
                 .withStep(UnfocusedFramerateLimit.STEP);
+    }
+
+    /**
+     * Whether a held open flame keeps burning under water (upstream #123). The default is
+     * the switch's own rather than the live value, because {@code /rtx heldlights underwater}
+     * writes the same switch and may have run before this.
+     */
+    static RtxSetting<Boolean> underwaterFlames() {
+        return RtxSetting.ofBool("heldLights.underwaterFlames", SettingGroup.HELD_LIGHTS,
+                "rtxremix.setting.heldLights.underwaterFlames",
+                "rtxremix.setting.heldLights.underwaterFlames.tip",
+                HeldLightState.DEFAULT_FLAMES_ALLOWED_UNDERWATER,
+                HeldLightState::areFlamesAllowedUnderwater,
+                HeldLightState::setFlamesAllowedUnderwater);
     }
 
     /**

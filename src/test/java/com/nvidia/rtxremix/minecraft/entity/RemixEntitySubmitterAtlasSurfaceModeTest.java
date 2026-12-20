@@ -16,6 +16,37 @@ class RemixEntitySubmitterAtlasSurfaceModeTest {
             Identifier.fromNamespaceAndPath("minecraft", "textures/entity/creeper/creeper.png");
 
     @Test
+    void aHeldItemWhoseLitElementIsOutLosesTheAtlasMaterialThatGlows() {
+        assertEquals(RenderLayerUtils.SurfaceMode.DOUSED,
+                RemixEntitySubmitter.dousedSurfaceMode(BlockTextureManager.BLOCK_ATLAS_ID,
+                        RenderLayerUtils.SurfaceMode.CUTOUT, true));
+        assertEquals(RenderLayerUtils.SurfaceMode.CUTOUT,
+                RemixEntitySubmitter.dousedSurfaceMode(BlockTextureManager.BLOCK_ATLAS_ID,
+                        RenderLayerUtils.SurfaceMode.CUTOUT, false));
+    }
+
+    @Test
+    void onlyAnAtlasCutoutIsEverDoused() {
+        // Nothing that carries a lit element is glass or translucent, and an
+        // entity texture has its own material.
+        for (RenderLayerUtils.SurfaceMode mode : RenderLayerUtils.SurfaceMode.values()) {
+            if (mode == RenderLayerUtils.SurfaceMode.CUTOUT) {
+                continue;
+            }
+            assertEquals(mode, RemixEntitySubmitter.dousedSurfaceMode(
+                    BlockTextureManager.BLOCK_ATLAS_ID, mode, true), mode.name());
+        }
+        assertEquals(RenderLayerUtils.SurfaceMode.CUTOUT,
+                RemixEntitySubmitter.dousedSurfaceMode(ENTITY_TEXTURE, RenderLayerUtils.SurfaceMode.CUTOUT, true));
+    }
+
+    @Test
+    void aDousedPartBorrowsTheAtlasCutoutItReplaces() {
+        assertEquals(BlockTextureManager.L_CUTOUT,
+                RemixEntitySubmitter.atlasLayerType(RenderLayerUtils.SurfaceMode.DOUSED));
+    }
+
+    @Test
     void aHeldTranslucentBlockKeepsItsTranslucentSurface() {
         assertEquals(RenderLayerUtils.SurfaceMode.TRANSLUCENT,
                 RemixEntitySubmitter.atlasSurfaceMode(BlockTextureManager.BLOCK_ATLAS_ID,

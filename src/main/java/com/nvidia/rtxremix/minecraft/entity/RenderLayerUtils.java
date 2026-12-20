@@ -66,7 +66,14 @@ final class RenderLayerUtils {
          * beneath. No render phase encodes it; {@code RemixEntitySubmitter.decalSurfaceMode}
          * assigns it.
          */
-        DECAL
+        DECAL,
+        /**
+         * A block-atlas cutout with its emission off: a hand-held item whose lit element is
+         * out. A torch's texture glows by itself, so the torch would otherwise look lit after
+         * its flame and its light have gone (upstream #123). No render phase encodes it;
+         * {@code RemixEntitySubmitter.dousedSurfaceMode} assigns it.
+         */
+        DOUSED
     }
 
     /** How a layer's captured vertex stream turns into Remix triangles. */

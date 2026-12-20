@@ -16,6 +16,10 @@ also part of every mod file name.
 - Draw Cancelled Blocks, Debug settings: draws every block as Minecraft's
   model, even one another mod draws its own way, to show whether a missing
   block was left out for that mod (#35)
+- Underwater Torches, in the new Held Lights group of the Lighting settings:
+  keeps a held torch burning under water. It is the switch
+  `/rtx heldlights underwater` flips, and the choice is now saved with the
+  other settings (upstream #123)
 
 ### Changed
 
@@ -63,6 +67,12 @@ also part of every mod file name.
   scene and history along (upstream #136)
 - Water in a cauldron stays still instead of rippling like open water
   (upstream #163)
+- A held torch whose flame is out, under water or after Toggle Held Lights, no
+  longer shows its head glowing white (upstream #123)
+- Glass, stained glass, glass panes and ice held in the hand, lying on the
+  ground or in an item frame let the light through as their placed blocks do
+  and take their placed block's tint, instead of drawing as an opaque frame.
+  They had lost their placed block's material in 0.4.0-pre.8
 
 ## 0.4.0-pre.15 - 2026-12-18
 

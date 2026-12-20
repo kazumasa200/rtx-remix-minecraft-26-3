@@ -6,6 +6,7 @@ package com.nvidia.rtxremix.minecraft.mixin;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.nvidia.rtxremix.minecraft.entity.EntityRenderContext;
+import com.nvidia.rtxremix.minecraft.entity.HeldItemEffectsRenderer;
 import com.nvidia.rtxremix.minecraft.entity.ItemRenderSource;
 import com.nvidia.rtxremix.minecraft.terrain.capture.BlockQuadEmitter;
 import com.nvidia.rtxremix.minecraft.texture.BlockTextureManager;
@@ -28,7 +29,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * clear glass through its cutout one, so the render layer alone cannot tell a pane of
  * stained glass from an apple, or clear glass from a torch. The stack can, and the
  * layer is classified once, when the state is resolved. The holder travels the same
- * way so the held flame can tell whether a torch is burning.
+ * way so the held flame can tell whether a torch is burning, and whether a torch that
+ * is out must lose its glow too.
  */
 @Mixin(ItemStackRenderState.class)
 public abstract class ItemStackRenderStateMixin implements ItemRenderSource {
@@ -73,6 +75,8 @@ public abstract class ItemStackRenderStateMixin implements ItemRenderSource {
         if (context.isRemixPass()) {
             context.setBlockItemLayer(rtxremix$blockItemLayer);
             context.setHeldItemHolder(rtxremix$holder);
+            context.setHeldItemDoused(rtxremix$stack != null && HeldItemEffectsRenderer.isDoused(rtxremix$stack,
+                    ((ItemStackRenderStateAccessor) (Object) this).rtxremix$displayContext(), rtxremix$holder));
         }
     }
 
@@ -82,6 +86,7 @@ public abstract class ItemStackRenderStateMixin implements ItemRenderSource {
         EntityRenderContext context = EntityRenderContext.get();
         if (context.isRemixPass()) {
             context.setBlockItemLayer(EntityRenderContext.NO_BLOCK_ITEM);
+            context.setHeldItemDoused(false);
             context.clearHeldItemHolder();
         }
     }

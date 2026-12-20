@@ -1109,7 +1109,9 @@ public class RemixEntitySubmitter {
             }
             if (canvasReader.isBacking(role, sides, bone)) continue;
             submitRigidPart(result, consumer, part, texId,
-                    atlasSurfaceMode(texId, surfaceMode, consumer.getPartBlockItemLayer(part)),
+                    dousedSurfaceMode(texId,
+                            atlasSurfaceMode(texId, surfaceMode, consumer.getPartBlockItemLayer(part)),
+                            consumer.isPartDoused(part)),
                     layer.topology(), layer.transientGeometry(), layerIndex,
                     shellLayerFor(layerIndex, canvasReader.depth(), role), role,
                     worldTransform, baseCategoryFlags | textureCategoryFlags
@@ -1160,9 +1162,32 @@ public class RemixEntitySubmitter {
     }
 
     /**
+     * Takes a held item whose lit element is out off the atlas material that glows.
+     *
+     * <p>A held block borrows the atlas material of its placed counterpart, and a torch's
+     * texture is emissive there, so a torch whose flame and light had gone out still showed
+     * a bright head (upstream #123). Only the cutout treatment is swapped: nothing that
+     * carries a lit element is glass or translucent.
+     *
+     * @param narrowed the part's mode after {@link #atlasSurfaceMode}
+     * @param doused   whether the part came from a hand-held item whose lit element is out
+     */
+    static RenderLayerUtils.SurfaceMode dousedSurfaceMode(Identifier texId,
+                                                          RenderLayerUtils.SurfaceMode narrowed,
+                                                          boolean doused) {
+        return doused
+                && narrowed == RenderLayerUtils.SurfaceMode.CUTOUT
+                && BlockTextureManager.BLOCK_ATLAS_ID.equals(texId)
+                ? RenderLayerUtils.SurfaceMode.DOUSED
+                : narrowed;
+    }
+
+    /**
      * The terrain atlas material a narrowed block-atlas surface mode borrows, so a
-     * held block shades as its placed counterpart does: ice refracts like ice, clear
-     * glass like clear glass, and everything else takes the atlas cutout material.
+     * held block shades as its placed counterpart does: ice and stained glass take the
+     * translucent layer, clear glass the glass layer (both thin-walled, see
+     * {@code BlockTextureManager.getEntityAtlasMaterial}), and everything else, a doused
+     * part included, the atlas cutout material.
      */
     static int atlasLayerType(RenderLayerUtils.SurfaceMode surfaceMode) {
         return switch (surfaceMode) {
@@ -2427,14 +2452,19 @@ public class RemixEntitySubmitter {
         if (BlockTextureManager.BLOCK_ATLAS_ID.equals(textureId)) {
             BlockTextureManager btm = BlockTextureManager.get();
             if (btm == null || !btm.isInitialized()) return;
-            // A held translucent or clear-glass block gets the same atlas material
-            // its placed counterpart does, so ice and glass in the hand refract
-            // like ice and glass in the world rather than being alpha blended or
-            // alpha tested. The key's mode is trusted here: Minecraft draws opaque
-            // items through its translucent item layer too, so a captured atlas
-            // TRANSLUCENT only reaches a material key after atlasSurfaceMode has
-            // narrowed it per part.
-            RemixMaterial material = btm.getAtlasMaterial(atlasLayerType(materialKey.surfaceMode()));
+            // A held translucent or clear-glass block gets its placed counterpart's
+            // atlas material, thin-walled so a small one keeps the block's tint: ice
+            // and glass in the hand let light through like ice and glass in the world
+            // rather than being alpha blended or alpha tested. The key's mode is
+            // trusted here: Minecraft draws opaque items through its translucent item
+            // layer too, so a captured atlas TRANSLUCENT only reaches a material key
+            // after atlasSurfaceMode has narrowed it per part.
+            // A doused part takes the atlas material that leaves the emissive atlas out, which
+            // terrain gives every block that does not glow (upstream #123).
+            int layerType = atlasLayerType(materialKey.surfaceMode());
+            RemixMaterial material = materialKey.surfaceMode() == RenderLayerUtils.SurfaceMode.DOUSED
+                    ? btm.getAtlasMaterialWithoutEmission(layerType)
+                    : btm.getEntityAtlasMaterial(layerType);
             RemixMaterial subsurface = btm.getAtlasMaterialSSS(BlockTextureManager.L_CUTOUT);
             if (materialKey.surfaceMode() == RenderLayerUtils.SurfaceMode.SUBSURFACE && subsurface != null) {
                 material = subsurface;

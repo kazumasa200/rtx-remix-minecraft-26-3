@@ -87,6 +87,11 @@ public class BlockTextureManager {
      */
     public static final float MIN_GLASS_DEPTH = 0.75f, DEFAULT_GLASS_DEPTH = 1.0f, MAX_GLASS_DEPTH = 4.0f;
     private static final float GLASS_TRANSMITTANCE_DISTANCE = 0.35f;
+    /**
+     * The wall of glass an entity's block-atlas geometry counts at each surface it crosses:
+     * a ray crosses two of a cube's, which absorb what one block of placed glass does.
+     */
+    private static final float ENTITY_GLASS_WALL = 0.5f;
     private static final float BASE_TERRAIN_EMISSION_INTENSITY = 100.0f;
     public static final int L_SOLID = 0, L_CUTOUT = 1, L_CUTOUT_MIPPED = 2, L_TRANS = 3, L_GLASS = 4, LAYER_COUNT = 5;
     private static final RedstoneEmission[] REDSTONE_EMISSIONS = RedstoneEmission.values();
@@ -128,6 +133,11 @@ public class BlockTextureManager {
      */
     private final RemixMaterial[][][] atlasMaterials =
             new RemixMaterial[REDSTONE_EMISSIONS.length][2][LAYER_COUNT];
+    /**
+     * The blended atlas materials made thin-walled, for block-atlas geometry captured as an
+     * entity (see {@link #getEntityAtlasMaterial}); null for every other layer type.
+     */
+    private final RemixMaterial[] entityAtlasMaterials = new RemixMaterial[LAYER_COUNT];
     private final List<RemixTexture> managedTextures = new ArrayList<>();
     private final List<RemixMaterial> managedMaterials = new ArrayList<>();
     private RemixMaterial waterSurfaceMaterial;
@@ -667,6 +677,13 @@ public class BlockTextureManager {
                                     : createMaterialViaStore(atlasMaterialInfo(lt, true, emission));
                 }
             }
+        }
+        for (int lt = 0; lt < LAYER_COUNT; lt++) {
+            if (!isBlendedLayerType(lt)) continue;
+            MaterialInfo info = atlasMaterialInfo(lt, false, RedstoneEmission.NONE);
+            info.translucentExt.thinWallThickness_hasvalue = 1;
+            info.translucentExt.thinWallThickness_value = ENTITY_GLASS_WALL;
+            entityAtlasMaterials[lt] = createMaterialViaStore(info);
         }
         int sssCount = 0;
         StringBuilder sssSprites = new StringBuilder();
@@ -1245,6 +1262,18 @@ public class BlockTextureManager {
         return getAtlasMaterial(layerType, false, RedstoneEmission.UNPOWERED);
     }
 
+    /**
+     * The atlas material for block-atlas geometry captured as an entity: a held or dropped
+     * block, one in an item frame, or the pieces and models other mods draw from the block
+     * atlas. Glass and translucent blocks take a thin-walled copy of their terrain material,
+     * so they keep their placed block's tint at any size: absorbed over the distance through
+     * them, a stained glass item a few tenths of a block across showed almost no colour.
+     */
+    public RemixMaterial getEntityAtlasMaterial(int layerType) {
+        RemixMaterial thinWalled = entityAtlasMaterials[layerType];
+        return thinWalled != null ? thinWalled : getAtlasMaterial(layerType);
+    }
+
     /** Returns the atlas-based SSS material for the given layer type, or null if none. */
     public RemixMaterial getAtlasMaterialSSS(int layerType) {
         return getAtlasMaterial(layerType, true, RedstoneEmission.NONE);
@@ -1565,6 +1594,7 @@ public class BlockTextureManager {
         for (RemixMaterial[][] byEmission : atlasMaterials) {
             for (RemixMaterial[] byLayer : byEmission) Arrays.fill(byLayer, null);
         }
+        Arrays.fill(entityAtlasMaterials, null);
         atlasNormalTex = null;
         atlasHeightTex = null;
         atlasRoughnessTex = null;

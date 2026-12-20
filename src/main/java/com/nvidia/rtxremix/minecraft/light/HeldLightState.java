@@ -27,8 +27,10 @@ import net.minecraft.world.item.ItemStack;
  */
 public final class HeldLightState {
 
+    public static final boolean DEFAULT_FLAMES_ALLOWED_UNDERWATER = false;
+
     private static boolean localHeldLightsOff = false;
-    private static boolean flamesAllowedUnderwater = false;
+    private static boolean flamesAllowedUnderwater = DEFAULT_FLAMES_ALLOWED_UNDERWATER;
 
     private HeldLightState() {}
 

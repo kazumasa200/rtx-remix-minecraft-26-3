@@ -7,6 +7,7 @@ package com.nvidia.rtxremix.minecraft.entity;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.nvidia.rtxremix.minecraft.mixin.FeatureRenderDispatcherAccessor;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.function.Consumer;
 import net.minecraft.client.Minecraft;
@@ -64,6 +65,14 @@ public final class VanillaFeatureCapture implements FeatureRenderPhase.Output {
      */
     private static final List<SubmitNode> ORDERED = new ArrayList<>();
     private static final List<FeatureRenderPhase<?>> ORDERED_PHASES = new ArrayList<>();
+    /**
+     * The item each node in {@link #ORDERED} was submitted for, as the render context had it
+     * then: its block-item layer and whether it is a doused held item. The feature renderers
+     * build a node only in {@link #drain}, after the item's submit has returned and cleared
+     * them, so they are set again for each node as it is built.
+     */
+    private static int[] orderedBlockItemLayer = new int[64];
+    private static boolean[] orderedDoused = new boolean[64];
 
     private final SubmitNodeStorage storage = new SubmitNodeStorage();
     private final RemixVertexConsumerProvider provider;
@@ -88,6 +97,14 @@ public final class VanillaFeatureCapture implements FeatureRenderPhase.Output {
     /** Called by vanilla's phases for every node they take (the two phase mixins). */
     public static void submitted(FeatureRenderPhase<?> phase, SubmitNode submit) {
         if (submitting != null) {
+            int i = ORDERED.size();
+            if (i == orderedBlockItemLayer.length) {
+                orderedBlockItemLayer = Arrays.copyOf(orderedBlockItemLayer, i * 2);
+                orderedDoused = Arrays.copyOf(orderedDoused, i * 2);
+            }
+            EntityRenderContext context = EntityRenderContext.get();
+            orderedBlockItemLayer[i] = context.getBlockItemLayer();
+            orderedDoused[i] = context.isHeldItemDoused();
             ORDERED.add(submit);
             ORDERED_PHASES.add(phase);
         }
@@ -142,13 +159,18 @@ public final class VanillaFeatureCapture implements FeatureRenderPhase.Output {
         // No more recording: building a submit must not add to the list being walked.
         submitting = null;
         target = provider;
+        EntityRenderContext itemContext = EntityRenderContext.get();
         try {
             for (int i = 0; i < ORDERED.size(); i++) {
                 if (!skipped.contains(ORDERED_PHASES.get(i))) {
+                    itemContext.setBlockItemLayer(orderedBlockItemLayer[i]);
+                    itemContext.setHeldItemDoused(orderedDoused[i]);
                     accept(ORDERED.get(i), true);
                 }
             }
         } finally {
+            itemContext.setBlockItemLayer(EntityRenderContext.NO_BLOCK_ITEM);
+            itemContext.setHeldItemDoused(false);
             target = null;
             discard();
         }

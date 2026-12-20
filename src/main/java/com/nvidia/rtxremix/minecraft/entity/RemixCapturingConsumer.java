@@ -183,6 +183,12 @@ public class RemixCapturingConsumer implements VertexConsumer {
      */
     private final int[] partBlockItemLayer = new int[MAX_PARTS];
     /**
+     * Whether each part came from a hand-held item whose lit element is out; see
+     * {@link EntityRenderContext#isHeldItemDoused}. Per part for the reason the layer is,
+     * and written wherever the layer is.
+     */
+    private final boolean[] partDoused = new boolean[MAX_PARTS];
+    /**
      * The first vertex of a full item-card face in each part, or {@link #NO_VERTICES}.
      * A full face survives only when its sprite is too busy to rebuild, see
      * {@link #MAX_CARD_FACE_RECTS}; its silhouette is then the texture's alpha rather
@@ -1007,6 +1013,7 @@ public class RemixCapturingConsumer implements VertexConsumer {
             // it where a cuboid's tint is read, as when an overlay is painted into its body.
             partTint[parts] = colors[start];
             partBlockItemLayer[parts] = EntityRenderContext.get().getBlockItemLayer();
+            partDoused[parts] = EntityRenderContext.get().isHeldItemDoused();
             partCardFace[parts] = NO_VERTICES;
             partStreamed[parts] = vertexUnposed && EntityRenderContext.get().unposedVerticesStreamed();
             lane0 = FNV_OFFSET; lane1 = FNV_OFFSET; lane2 = FNV_OFFSET; lane3 = FNV_OFFSET;
@@ -1044,6 +1051,7 @@ public class RemixCapturingConsumer implements VertexConsumer {
         // Streamed strip vertices never come from a baked item quad, so the
         // constants are exact.
         partBlockItemLayer[parts] = EntityRenderContext.NO_BLOCK_ITEM;
+        partDoused[parts] = false;
         partCardFace[parts] = NO_VERTICES;
         partStreamed[parts] = vertexUnposed && EntityRenderContext.get().unposedVerticesStreamed();
         lane0 = FNV_OFFSET; lane1 = FNV_OFFSET; lane2 = FNV_OFFSET; lane3 = FNV_OFFSET;
@@ -1160,6 +1168,9 @@ public class RemixCapturingConsumer implements VertexConsumer {
     /** The terrain layer of the block item this part came from, or {@link EntityRenderContext#NO_BLOCK_ITEM}. */
     public int getPartBlockItemLayer(int part) { return partBlockItemLayer[part]; }
 
+    /** Whether this part came from a hand-held item whose lit element is out. */
+    public boolean isPartDoused(int part) { return partDoused[part]; }
+
     /**
      * The first vertex of a full item-card face in the part whose vertices start at
      * {@code start}, or {@link #NO_VERTICES} when that part is not an item card.
@@ -1205,6 +1216,7 @@ public class RemixCapturingConsumer implements VertexConsumer {
         // no context to sample, agrees with the live one. Translucent and glass
         // blocks are baked-quad models, so the constants are exact.
         partBlockItemLayer[parts] = EntityRenderContext.NO_BLOCK_ITEM;
+        partDoused[parts] = false;
         partCardFace[parts] = NO_VERTICES;
         parts++;
     }
@@ -1229,6 +1241,7 @@ public class RemixCapturingConsumer implements VertexConsumer {
         partTint[parts] = color;
         partHash[parts] = 0L;
         partBlockItemLayer[parts] = EntityRenderContext.NO_BLOCK_ITEM;
+        partDoused[parts] = false;
         partCardFace[parts] = NO_VERTICES;
         parts++;
     }

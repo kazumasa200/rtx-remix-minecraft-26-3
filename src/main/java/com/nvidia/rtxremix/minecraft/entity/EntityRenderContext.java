@@ -58,6 +58,7 @@ public final class EntityRenderContext {
     /** Entity whose hand-held item is being rendered, or null outside a held-item render. */
     private LivingEntity heldItemHolder;
     private int blockItemLayer = NO_BLOCK_ITEM;
+    private boolean heldItemDoused;
 
     /** The viewer's eye in the capture's space, valid while {@link #eyeKnown}. */
     private final Vector3f eye = new Vector3f();
@@ -100,6 +101,7 @@ public final class EntityRenderContext {
         this.activeHand = null;
         this.heldItemHolder = null;
         this.blockItemLayer = NO_BLOCK_ITEM;
+        this.heldItemDoused = false;
         this.eyeKnown = false;
         this.boneCounter = 0;
         this.unposedBone = -1;
@@ -136,6 +138,7 @@ public final class EntityRenderContext {
         this.activeHand = null;
         this.heldItemHolder = null;
         this.blockItemLayer = NO_BLOCK_ITEM;
+        this.heldItemDoused = false;
         this.eyeKnown = false;
         this.unposedBone = -1;
         this.unposedStreamed = true;
@@ -152,9 +155,10 @@ public final class EntityRenderContext {
      * stained glass are {@code L_TRANS}, clear glass {@code L_GLASS}.
      *
      * <p>Set by {@code ItemStackRenderStateMixin} for the duration of one
-     * {@code ItemStackRenderState.submit} call and sampled by
-     * {@link RemixCapturingConsumer} as each part opens, so the answer travels
-     * with the geometry that item produced.
+     * {@code ItemStackRenderState.submit} call, kept with each node submitted meanwhile
+     * and set again while {@link VanillaFeatureCapture} builds that node, and sampled
+     * by {@link RemixCapturingConsumer} as each part opens, so the answer travels with
+     * the geometry that item produced.
      */
     public int getBlockItemLayer() {
         return blockItemLayer;
@@ -162,6 +166,19 @@ public final class EntityRenderContext {
 
     public void setBlockItemLayer(int blockItemLayer) {
         this.blockItemLayer = blockItemLayer;
+    }
+
+    /**
+     * Whether the item currently being rendered is a hand-held one whose lit element is
+     * out, so its own texture must not glow either (upstream #123). Set, kept and
+     * sampled as {@link #getBlockItemLayer()} is.
+     */
+    public boolean isHeldItemDoused() {
+        return heldItemDoused;
+    }
+
+    public void setHeldItemDoused(boolean heldItemDoused) {
+        this.heldItemDoused = heldItemDoused;
     }
 
     /**

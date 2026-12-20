@@ -12,6 +12,7 @@ public enum SettingGroup {
     SKY_LOOK(SettingCategory.LIGHTING, "rtxremix.settings.group.skyLook"),
     CLOUDS(SettingCategory.LIGHTING, "rtxremix.settings.group.clouds"),
     BLOCK_LIGHTS(SettingCategory.LIGHTING, "rtxremix.settings.group.blockLights"),
+    HELD_LIGHTS(SettingCategory.LIGHTING, "rtxremix.settings.group.heldLights"),
     TONEMAPPING(SettingCategory.IMAGE, "rtxremix.settings.group.tonemapping"),
     EYE_ADAPTATION(SettingCategory.IMAGE, "rtxremix.settings.group.eyeAdaptation"),
     LENS(SettingCategory.IMAGE, "rtxremix.settings.group.lens"),
