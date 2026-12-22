@@ -907,6 +907,12 @@ counts as glow, kept as the image shows it where the dome holds no thick cloud:
 measured as sky, a torch's bloom turned the clouds behind it red, and laid back
 coarse it spread into a wide pink ring; around a fire a storm had set burning
 behind a ridge, it laid a disc of the sky's light over the clouds above it.
+The flare sources are at most eight points, so once the sun is six degrees down,
+when the afterglow no longer passes for a lamp, a small map of how strongly what
+the image nearly saturates glows around it (`LAMPS_FRAGMENT_SHADER`) counts as
+lamps too: a beacon's beam left the clouds red and cyan wherever one looked
+afterwards, and the glow of a street's lamps, taken for the sky, faded dark
+towers behind it into pale outlines.
 A lamp's flame and bloom lie in front of everything but carry the depth of
 what lies behind, so around a lamp the haze and the clouds only brighten the
 image and, after sunset, the clouds' shadows leave it: faded, clouded or

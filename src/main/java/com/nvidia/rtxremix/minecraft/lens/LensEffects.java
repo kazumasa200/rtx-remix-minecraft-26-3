@@ -132,6 +132,10 @@ public final class LensEffects {
     private static final int UNIT_GLOW = UNIT_COUNT + 5;
     /** The see-through blocks around the camera, from the sky samples to the composite. */
     private static final int UNIT_GLASS = UNIT_COUNT + 6;
+    /** Where bright things glow after dark, from the lamp pass to every reader of a lamp's glow. */
+    private static final int UNIT_LAMPS = UNIT_COUNT + 7;
+    private static final int LAMP_COLUMNS = 240;
+    private static final int LAMP_ROWS = 135;
     /**
      * Blocks over which the caustics' waves repeat, each way. Every wave fits the period a whole
      * number of times, so the web traced over one period holds for every water anywhere: a map
@@ -390,6 +394,9 @@ public final class LensEffects {
     // counts as glow. A lamp's glow shrinks with its distance, so the reach does too. A lamp the
     // land hides glows on nothing: a fire a storm had set burning behind a ridge laid a disc of
     // the sky's light over the clouds above it.
+    // The sources are few and points. After dark the lamp pass adds what the image itself shows
+    // glowing: a street of lamps, a beacon's beam and other mods' lights bloom as well, and their
+    // bloom, taken for the sky, coloured the clouds and turned distant towers pale.
     // The includer declares Sources, SourceCount and Aspect, and samples depth.
     private static final String LAMP_GLOW_READING = """
             // In screen heights from a lamp at LAMP_GLOW_DISTANCE or nearer: glow throughout
@@ -398,7 +405,10 @@ public final class LensEffects {
             const float LAMP_GLOW_OUTER = 0.35;
             const float LAMP_GLOW_DISTANCE = 8.0;
 
-            float lampGlow(vec2 uv) {
+            // Red, how far a lamp's glow shows in the sky at all; green, how far it outshines it.
+            uniform sampler2D Lamps;
+
+            float sourceGlow(vec2 uv) {
                 float near = 0.0;
                 for (int i = 0; i < SourceCount; i++) {
                     if (abs(Sources[i].z - 1.0) < 0.5) {
@@ -415,6 +425,16 @@ public final class LensEffects {
                     near = max(near, 1.0 - smoothstep(LAMP_GLOW_INNER, LAMP_GLOW_OUTER, d));
                 }
                 return near;
+            }
+
+            // Where a lamp's glow outshines the sky.
+            float lampGlow(vec2 uv) {
+                return max(sourceGlow(uv), texture(Lamps, uv).g);
+            }
+
+            // Where any of it shows, for what must not take it for the sky.
+            float lampLit(vec2 uv) {
+                return max(sourceGlow(uv), texture(Lamps, uv).r);
             }
             """;
     private static final String LAMP_GLOW = "const int MAX_SOURCES = " + MAX_SOURCES + ";\n" + """
@@ -448,7 +468,7 @@ public final class LensEffects {
                     // Nor is a lamp's glow the sky: faded toward it, distant land around a torch
                     // turned into pale holes in the glow.
                     if (isSky(distanceAt(vec2(u, v))) && isSky(distanceAt(above)) && isSky(distanceAt(higher))
-                            && lampGlow(above) < 0.25) {
+                            && lampLit(above) < 0.25) {
                         vec3 colour = srgbToLinear((scene(above) + scene(higher)) * 0.5);
                         vec4 band = skyBandAt(SkyBands, normalize(viewRay(above)).y);
                         if (band.a <= 0.0) {
@@ -986,6 +1006,39 @@ public final class LensEffects {
             }
             """;
 
+    // How strongly the runtime's bloom shows around what the image nearly saturates, estimated by
+    // summing that light's mips: a point's falls off with the square of the distance and a line's
+    // with the distance, as the bloom does. In a city on a rainy night the sky around a lamp shows
+    // about 150 times the sum over its own light, under a clear night sky 40 times.
+    private static final String LAMPS_FRAGMENT_SHADER = """
+            #version 330 core
+            out vec4 fragColor;
+            uniform vec2 ViewportSize;
+            uniform sampler2D Bright;
+            // 1 after dark, 0 while the sky and the clouds are as bright as any lamp.
+            uniform float Night;
+            """ + VIEW_RAY + SKY_LIGHT_NEAR + """
+
+            void main() {
+                vec2 uv = gl_FragCoord.xy / ViewportSize;
+                vec2 size = vec2(textureSize(Bright, 0));
+                float light = 0.0;
+                for (int level = 3; level <= 8; level++) {
+                    // Of a screen 1080 texels high, whatever the screen's size.
+                    float lod = max(float(level) + log2(size.y / 1080.0), 0.0);
+                    vec2 texel = 0.5 * exp2(lod) / size;
+                    vec3 sum = textureLod(Bright, uv - texel, lod).rgb + textureLod(Bright, uv + texel, lod).rgb
+                        + textureLod(Bright, uv + vec2(texel.x, -texel.y), lod).rgb
+                        + textureLod(Bright, uv + vec2(-texel.x, texel.y), lod).rgb;
+                    light += 0.25 * dot(sum, vec3(0.2126, 0.7152, 0.0722));
+                }
+                // The moon is as bright as a lamp, and its halo is the sky's own.
+                float moon = Moon.w * smoothstep(0.9, MOON_HALO_COS, dot(normalize(viewRay(uv)), Moon.xyz));
+                fragColor = vec4(smoothstep(0.003, 0.019, light), smoothstep(0.012, 0.06, light), 0.0, 1.0)
+                    * Night * (1.0 - moon);
+            }
+            """;
+
     // Whether the view meets stained glass, ice or water near the camera (GlassVolume). The
     // runtime keeps their tint in the sky behind them and draws its own clouds there tinted; the
     // marched clouds drawn over that sky floated white, and the sky's measures took the tint for
@@ -1079,7 +1132,7 @@ public final class LensEffects {
                 bool sky = isSky(distanceAt(uv)) && isSky(distanceAt(uv + vec2(texel.x, 0.0)))
                     && isSky(distanceAt(uv - vec2(texel.x, 0.0))) && isSky(distanceAt(uv + vec2(0.0, texel.y)))
                     && isSky(distanceAt(uv - vec2(0.0, texel.y)))
-                    && lampGlow(uv) < 0.25 && !skyLightNear(normalize(viewRay(uv)))
+                    && lampLit(uv) < 0.25 && !skyLightNear(normalize(viewRay(uv)))
                     && !seenThroughGlass(normalize(viewRay(uv)));
                 sampledScene = vec4(srgbToLinear(scene(uv)), sky ? 2.0 + normalize(viewRay(uv)).y : 0.0);
                 sampledClouds = sky && Clouds > 0.0 ? shownClouds(uv) : vec4(0.0);
@@ -1410,9 +1463,10 @@ public final class LensEffects {
                     MIN_CLEAR_STOPS, MAX_CLEAR_STOPS);
                 overClouds = vec4((image - cloudLight(shown)) * thick, thick);
                 skyBehind = vec4((1.0 - shown.a) * modelled * thick, thick);
-                float measured = skyLightNear(direction) ? 0.0 : clear * (1.0 - lampGlow(uv));
+                float lit = lampLit(uv);
+                float measured = skyLightNear(direction) ? 0.0 : clear * (1.0 - lit);
                 clearSky = vec4(stops * measured, measured);
-                clearExcess = vec4(max(image - modelled * exp2(stops * (1.0 - lampGlow(uv))), 0.0) * clear, clear);
+                clearExcess = vec4(max(image - modelled * exp2(stops * (1.0 - lit)), 0.0) * clear, clear);
             }
             """;
 
@@ -2096,15 +2150,17 @@ public final class LensEffects {
                 // clouds coarse, or behind them where the dome hides it, it tinted whole clouds
                 // green and purple toward the aurora and drew the moon's light through their edges
                 // in blocks.
-                float lamp = lampGlow(uv);
+                float lamp = lampLit(uv);
                 vec3 skyLight = excess.rgb * fill * (1.0 - lamp);
                 vec3 bloom = (overClouds * glow.a + excess.rgb * lamp) * fill;
                 float thick = smoothstep(0.02, 0.1, shown.a);
                 // Around a lamp, where the dome shows no thick cloud whose speckle would come
                 // with it, the image's own glow is kept rather than the coarse one: laid back
-                // coarse, a torch's glow spread into a wide pink ring over the sky.
+                // coarse, a torch's glow spread into a wide pink ring over the sky. Beside a bright
+                // one the speckle drowns, and the coarse glow took in the lamp itself: a beacon's
+                // beam drew pale lumps onto the clouds along it.
                 bloom = mix(bloom, max(image - cloudLight(shown) - (1.0 - shown.a) * modelled, 0.0),
-                    lamp * (1.0 - thick));
+                    max(lamp * (1.0 - thick), texture(Lamps, uv).g));
                 vec3 behind = max(image - bloom - cloudLight(shown), 0.0) / max(1.0 - shown.a, 1.0e-3);
                 // Thin dome clouds' light that their calibration, measured on opaque cloud, does
                 // not take out of the image stays in the sky read through them, and showed as
@@ -2283,7 +2339,7 @@ public final class LensEffects {
                 // Around a lamp the haze only brightens. Its flame and bloom lie in front of the
                 // land but carry the depth of whatever lies behind, and faded with distant land
                 // they left its outline as a pale hole in the glow.
-                return mix(hazed, max(hazed, colour), lampGlow(uv));
+                return mix(hazed, max(hazed, colour), lampLit(uv));
             }
 
             // Caustics: the web of light the waves of a shallow water gather the sun into on its
@@ -2578,6 +2634,8 @@ public final class LensEffects {
     private final int[] causticLayerViews = new int[CAUSTIC_LAYERS];
 
     private Program brightProgram;
+    private Program lampsProgram;
+    private int lampTexture;
     private Program horizonProgram;
     private Program horizonFillProgram;
     private Program horizonSmoothProgram;
@@ -2909,7 +2967,12 @@ public final class LensEffects {
             bindTexture(UNIT_SCENE, sceneColorTexture, sceneSampler);
             int lampCount = projectSources();
 
-            if (flare > 0.0f) {
+            // The afterglow is as bright as a lamp until the sun is six degrees down; counted as
+            // one, it left the low sky unmeasured and turned the haze over distant land blue.
+            float dusk = Math.clamp((sunDirection[1] + 0.2f) / 0.08f, 0.0f, 1.0f);
+            float night = 1.0f - dusk * dusk * (3.0f - 2.0f * dusk);
+            boolean lamps = night > 0.0f && (haze > 0.0f || overClouds);
+            if (flare > 0.0f || lamps) {
                 GL45C.glNamedFramebufferTexture(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, brightTexture, 0);
                 GlStateManager._viewport(0, 0, brightWidth, brightHeight);
                 brightProgram.use();
@@ -2917,6 +2980,21 @@ public final class LensEffects {
                 GL45C.glDrawArrays(GL45C.GL_TRIANGLES, 0, 3);
                 GL45C.glGenerateTextureMipmap(brightTexture);
             }
+
+            if (lamps) {
+                GL45C.glNamedFramebufferTexture(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, lampTexture, 0);
+                GlStateManager._viewport(0, 0, LAMP_COLUMNS, LAMP_ROWS);
+                bindTexture(UNIT_BRIGHT, brightTexture, brightSampler);
+                lampsProgram.use();
+                lampsProgram.set("ViewportSize", LAMP_COLUMNS, LAMP_ROWS);
+                setView(lampsProgram);
+                setMoon(lampsProgram);
+                lampsProgram.set("Night", night);
+                GL45C.glDrawArrays(GL45C.GL_TRIANGLES, 0, 3);
+            }
+            // Read as none until dark.
+            GL45C.glBindTextureUnit(UNIT_LAMPS, lamps ? lampTexture : 0);
+            GL45C.glBindSampler(UNIT_LAMPS, sceneSampler);
 
             boolean glints = flare > 0.0f && sunDirection[1] > 0.0f;
             if (glints) {
@@ -3154,6 +3232,8 @@ public final class LensEffects {
             GL45C.glBindTextureUnit(UNIT_SOURCES, 0);
             GL45C.glBindTextureUnit(UNIT_GLOW, 0);
             GL45C.glBindTextureUnit(UNIT_GLASS, 0);
+            GL45C.glBindTextureUnit(UNIT_LAMPS, 0);
+            GL45C.glBindSampler(UNIT_LAMPS, 0);
             GL45C.glBindSampler(UNIT_GLOW, 0);
             GlStateManager._activeTexture(GL45C.GL_TEXTURE0 + UNIT_NOISE);
             GL45C.glBindTexture(GL45C.GL_TEXTURE_3D, 0);
@@ -3453,6 +3533,8 @@ public final class LensEffects {
         if (brightProgram != null) {
             brightProgram.delete();
             brightProgram = null;
+            lampsProgram.delete();
+            lampsProgram = null;
         }
         if (glintProgram != null) {
             glintProgram.delete();
@@ -3576,13 +3658,14 @@ public final class LensEffects {
         if (vertexArray != 0) GL45C.glDeleteVertexArrays(vertexArray);
         if (framebuffer != 0) GL45C.glDeleteFramebuffers(framebuffer);
         if (brightTexture != 0) GlTextures.delete(brightTexture);
+        if (lampTexture != 0) GlTextures.delete(lampTexture);
         if (sceneSampler != 0) GL45C.glDeleteSamplers(sceneSampler);
         if (depthSampler != 0) GL45C.glDeleteSamplers(depthSampler);
         if (brightSampler != 0) GL45C.glDeleteSamplers(brightSampler);
         if (panoramaSampler != 0) GL45C.glDeleteSamplers(panoramaSampler);
         if (atmosphereSampler != 0) GL45C.glDeleteSamplers(atmosphereSampler);
         if (causticSampler != 0) GL45C.glDeleteSamplers(causticSampler);
-        vertexArray = framebuffer = brightTexture = brightWidth = brightHeight = 0;
+        vertexArray = framebuffer = lampTexture = brightTexture = brightWidth = brightHeight = 0;
         sceneSampler = depthSampler = brightSampler = panoramaSampler = atmosphereSampler = causticSampler = 0;
     }
 
@@ -3594,6 +3677,10 @@ public final class LensEffects {
         }
         if (brightProgram == null) {
             brightProgram = new Program(BRIGHT_FRAGMENT_SHADER);
+            lampsProgram = new Program(LAMPS_FRAGMENT_SHADER);
+        }
+        if (lampTexture == 0) {
+            lampTexture = colourTexture(LAMP_COLUMNS, LAMP_ROWS);
         }
         if (glowProgram == null) {
             glowProgram = new Program(GLOW_FRAGMENT_SHADER);
@@ -3838,6 +3925,7 @@ public final class LensEffects {
             GL45C.glProgramUniform1i(id, GL45C.glGetUniformLocation(id, "SceneDepth"), UNIT_DEPTH);
             GL45C.glProgramUniform1i(id, GL45C.glGetUniformLocation(id, "Bright"), UNIT_BRIGHT);
             GL45C.glProgramUniform1i(id, GL45C.glGetUniformLocation(id, "Glow"), UNIT_GLOW);
+            GL45C.glProgramUniform1i(id, GL45C.glGetUniformLocation(id, "Lamps"), UNIT_LAMPS);
             // The glint passes run before the composite binds its own textures to these units,
             // and the blend after it.
             GL45C.glProgramUniform1i(id, GL45C.glGetUniformLocation(id, "Glints"), UNIT_BRIGHT);

@@ -40,6 +40,10 @@ also part of every mod file name.
   sand and concrete dull, from the block textures packed beside theirs
 - Rain splashes and dripping water are blue again instead of black under a rainy
   sky
+- At night, distant buildings behind a row of lamps fade into the dark sky beside
+  them instead of standing out as pale outlines through the lamps' glow
+- A beacon's beam no longer tints the Unbound clouds, nor outlines them in blue,
+  around it and wherever you look afterwards
 - Better End: its End sky no longer draws over the terrain and your hand with
   RTX on. While RTX is on, the End shows this mod's own dark sky instead of
   Better End's nebula (#49)
