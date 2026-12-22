@@ -405,7 +405,8 @@ public final class LensEffects {
             const float LAMP_GLOW_OUTER = 0.35;
             const float LAMP_GLOW_DISTANCE = 8.0;
 
-            // Red, how far a lamp's glow shows in the sky at all; green, how far it outshines it.
+            // Red, how far a lamp's glow shows in the sky at all; green, how far it outshines it; blue,
+            // how thick the haze is before the lamps it comes from.
             uniform sampler2D Lamps;
 
             float sourceGlow(vec2 uv) {
@@ -1023,19 +1024,21 @@ public final class LensEffects {
                 vec2 uv = gl_FragCoord.xy / ViewportSize;
                 vec2 size = vec2(textureSize(Bright, 0));
                 float light = 0.0;
+                float hazed = 0.0;
                 for (int level = 3; level <= 8; level++) {
                     // Of a screen 1080 texels high, whatever the screen's size.
                     float lod = max(float(level) + log2(size.y / 1080.0), 0.0);
                     vec2 texel = 0.5 * exp2(lod) / size;
-                    vec3 sum = textureLod(Bright, uv - texel, lod).rgb + textureLod(Bright, uv + texel, lod).rgb
-                        + textureLod(Bright, uv + vec2(texel.x, -texel.y), lod).rgb
-                        + textureLod(Bright, uv + vec2(-texel.x, texel.y), lod).rgb;
-                    light += 0.25 * dot(sum, vec3(0.2126, 0.7152, 0.0722));
+                    vec4 sum = textureLod(Bright, uv - texel, lod) + textureLod(Bright, uv + texel, lod)
+                        + textureLod(Bright, uv + vec2(texel.x, -texel.y), lod)
+                        + textureLod(Bright, uv + vec2(-texel.x, texel.y), lod);
+                    light += 0.25 * dot(sum.rgb, vec3(0.2126, 0.7152, 0.0722));
+                    hazed += 0.25 * sum.a;
                 }
                 // The moon is as bright as a lamp, and its halo is the sky's own.
                 float moon = Moon.w * smoothstep(0.9, MOON_HALO_COS, dot(normalize(viewRay(uv)), Moon.xyz));
-                fragColor = vec4(smoothstep(0.003, 0.019, light), smoothstep(0.012, 0.06, light), 0.0, 1.0)
-                    * Night * (1.0 - moon);
+                fragColor = vec4(vec2(smoothstep(0.003, 0.019, light), smoothstep(0.012, 0.06, light))
+                    * Night * (1.0 - moon), hazed / max(light, 1.0e-6), 1.0);
             }
             """;
 
@@ -1594,7 +1597,7 @@ public final class LensEffects {
     private static final String BRIGHT_FRAGMENT_SHADER = """
             #version 330 core
             out vec4 fragColor;
-            """ + SCENE_SAMPLING + """
+            """ + SCENE_SAMPLING + DEPTH_SAMPLING + VIEW_RAY + LAND_DISTANCE + HAZE_DENSITY + """
 
             // Only what the tone mapper nearly saturated flares, as only a lens's brightest sources do.
             const float THRESHOLD = 0.8;
@@ -1602,8 +1605,13 @@ public final class LensEffects {
             void main() {
                 // Each half-resolution texel centre falls between four scene texels, which the
                 // linear filter averages.
-                vec3 colour = scene(gl_FragCoord.xy / ViewportSize);
-                fragColor = vec4(max(colour - THRESHOLD, 0.0) / (1.0 - THRESHOLD), 1.0);
+                vec2 uv = gl_FragCoord.xy / ViewportSize;
+                vec3 light = max(scene(uv) - THRESHOLD, 0.0) / (1.0 - THRESHOLD);
+                // Alpha, how much of that light the haze before it takes. Over open sky it is the
+                // bloom of something nearer.
+                float axial = landDistance(uv);
+                float haze = isSky(axial) || axial < HAND_DISTANCE ? 0.0 : hazeAmount(viewRay(uv), axial);
+                fragColor = vec4(light, dot(light, vec3(0.2126, 0.7152, 0.0722)) * haze);
             }
             """;
 
@@ -2338,8 +2346,11 @@ public final class LensEffects {
                 vec3 hazed = mix(colour, fade, amount);
                 // Around a lamp the haze only brightens. Its flame and bloom lie in front of the
                 // land but carry the depth of whatever lies behind, and faded with distant land
-                // they left its outline as a pale hole in the glow.
-                return mix(hazed, max(hazed, colour), lampLit(uv));
+                // they left its outline as a pale hole in the glow. A lamp far off in the haze
+                // still fades with its own distance, or a city's lamps shone through any rain.
+                vec4 lamps = texture(Lamps, uv);
+                hazed = mix(hazed, max(hazed, mix(colour, fade, min(amount, lamps.b))), lamps.r);
+                return mix(hazed, max(hazed, colour), sourceGlow(uv));
             }
 
             // Caustics: the web of light the waves of a shallow water gather the sun into on its
@@ -2975,8 +2986,13 @@ public final class LensEffects {
             if (flare > 0.0f || lamps) {
                 GL45C.glNamedFramebufferTexture(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, brightTexture, 0);
                 GlStateManager._viewport(0, 0, brightWidth, brightHeight);
+                bindTexture(UNIT_DEPTH, depthTexture, depthSampler);
                 brightProgram.use();
                 brightProgram.set("ViewportSize", brightWidth, brightHeight);
+                setView(brightProgram);
+                brightProgram.set("Haze", haze);
+                brightProgram.set("Rain", rain);
+                brightProgram.set("CameraY", (float) cameraY);
                 GL45C.glDrawArrays(GL45C.GL_TRIANGLES, 0, 3);
                 GL45C.glGenerateTextureMipmap(brightTexture);
             }
