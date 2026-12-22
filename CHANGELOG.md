@@ -38,6 +38,8 @@ also part of every mod file name.
   longer draw as a red line
 - Distant ground keeps its colour: far grass no longer turns brown or red, nor
   sand and concrete dull, from the block textures packed beside theirs
+- Distant Horizons: strongly coloured blocks keep their colour in the nearest
+  LODs. Orange wool showed olive there, since its red was cut off
 - After a teleport or a join, the ground around you no longer stays missing, or
   shown as Distant Horizons' LODs, until the rest of the view has loaded
 - Rain splashes and dripping water are blue again instead of black under a rainy

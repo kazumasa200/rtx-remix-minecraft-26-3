@@ -620,9 +620,10 @@ LOD quads carry the LOD mod's one averaged colour per block, which lights the
 ground as vertex colour. With the LOD mod's LOD textures on, a quad near enough
 also names a 16-texel tile of the face's colour against that average, which the
 LOD mod draws as colour times twice the tile. `LodTiles` copies the tiles into one
-texture, each divided by its largest factor, and the quad carries its colour
-times that factor, since the runtime multiplies a vertex colour by a texture that
-holds at most 1; the coordinates repeat the tile once a block in the LOD mod's
+texture, each channel divided by its largest factor, and the quad carries its colour
+times those factors, since the runtime multiplies a vertex colour by a texture that
+holds at most 1 (one factor for all three channels cut the strongest at 255, and
+orange wool showed olive); the coordinates repeat the tile once a block in the LOD mod's
 orientation, wrapped within its bounds. Tile 0, the untextured one, is white.
 The tiles arrive as the LOD mod writes them into its atlas (`DhTileAtlas`). It cuts
 a tile when it first meets a block and drops its tiles only when a world loads or

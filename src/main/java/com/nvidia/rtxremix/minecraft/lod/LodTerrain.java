@@ -724,7 +724,7 @@ public final class LodTerrain {
         RemixMaterial tiled = tileMaterial();
         RemixMaterial ground = tiled != null ? tiled : groundMaterial();
         // Read once: a build sees the tiles uploaded before it began, and its quads name no other.
-        float[] tileScales = tiled != null ? tiles.scales() : null;
+        float[][] tileScales = tiled != null ? tiles.scales() : null;
         int tileGeneration = tiled != null ? tiles.generation() : 0;
         RemixMaterial cutout = tiled != null ? cutoutMaterial() : null;
         RemixMaterial water = textures != null ? textures.getWaterSurfaceMaterial() : null;

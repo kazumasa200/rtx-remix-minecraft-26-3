@@ -25,9 +25,11 @@ import java.util.Arrays;
  * <p>A tile is 16 by 16 texels, each the ratio of the face's colour there to its average,
  * 127.5 meaning the average, with an alpha that blends between the ratio and the plain
  * average. The LOD mod draws a texel as {@code clamp(vertexColour * ratio * 2)}. The
- * runtime only multiplies a vertex colour by a texture, which holds at most 1, so each tile
- * is stored divided by its largest factor, its {@linkplain #scale scale}, and quads that use
- * it carry their colour times that scale instead.
+ * runtime only multiplies a vertex colour by a texture, which holds at most 1, so each channel
+ * of a tile is stored divided by its largest factor, its {@linkplain #scale scale}, and quads
+ * that use it carry their colour times those scales instead. One scale for all three cut the
+ * strongest channel at 255: orange wool, whose blue doubles where its red hardly changes, lost
+ * half its red and showed olive.
  *
  * <p>Tile 0 is the LOD mod's untextured tile, which stores the average everywhere and is
  * white here, so untextured quads read it and keep their plain colour.
@@ -61,6 +63,7 @@ public final class LodTiles {
     static final int HEIGHT = ROWS * TILE;
     private static final int TILE_BYTES = TILE * TILE * 4;
     private static final int ROW_BYTES = WIDTH * 4;
+    static final float[] UNSCALED = {1f, 1f, 1f};
 
     private final Source source;
     private final byte[][] batch = new byte[TILES_PER_ROW][];
@@ -69,9 +72,9 @@ public final class LodTiles {
     /** Tiles converted into {@link #pixels} and uploaded. Render thread. */
     private int known;
     private int knownGeneration;
-    private float[] scales = {1f};
+    private float[][] scales = {UNSCALED};
     /** What mesh builders read: the scales of every uploaded tile. */
-    private volatile float[] published = {1f};
+    private volatile float[][] published = {UNSCALED};
     /** Counts the LOD mod's restarts of its tiles, after which a tile number may name other pixels. */
     private volatile int restarts;
 
@@ -98,7 +101,7 @@ public final class LodTiles {
         knownGeneration = generation;
         if (restarted) {
             known = 0;
-            scales = new float[] {1f};
+            scales = new float[][] {UNSCALED};
             published = scales;
             restarts++;
         }
@@ -122,7 +125,7 @@ public final class LodTiles {
     }
 
     /** Any thread. The scales of the uploaded tiles; a tile past the end is drawn as tile 0. */
-    float[] scales() {
+    float[][] scales() {
         return published;
     }
 
@@ -147,7 +150,7 @@ public final class LodTiles {
     }
 
     /** The tile a quad reads: its own when uploaded, otherwise the untextured tile 0. */
-    static int usable(int tile, float[] scales) {
+    static int usable(int tile, float[][] scales) {
         return tile > 0 && tile < scales.length ? tile : 0;
     }
 
@@ -171,9 +174,9 @@ public final class LodTiles {
         return HardcodedVertex.packHalf2x16(u0(tile) + TILE_U, v0(tile) + TILE_V);
     }
 
-    /** Converts one tile into {@link #pixels}; returns its scale. A missing tile is white. */
-    private float write(int id, byte[] tile) {
-        float scale = tile != null ? scale(tile) : 1f;
+    /** Converts one tile into {@link #pixels}; returns its scales. A missing tile is white. */
+    private float[] write(int id, byte[] tile) {
+        float[] scale = tile != null ? scale(tile) : UNSCALED;
         int x0 = (id % TILES_PER_ROW) * TILE;
         int y0 = (id / TILES_PER_ROW) * TILE;
         for (int y = 0; y < TILE; y++) {
@@ -183,7 +186,7 @@ public final class LodTiles {
                 int src = (y * TILE + x) * 4;
                 for (int c = 0; c < 3; c++) {
                     float factor = tile != null ? factor(tile, src, c) : 1f;
-                    pixels.put(at + c, (byte) Math.round(Math.min(1f, factor / scale) * 255f));
+                    pixels.put(at + c, (byte) Math.round(Math.min(1f, factor / scale[c]) * 255f));
                 }
                 pixels.put(at + 3, tile != null && tile[src + 3] == 0 ? (byte) 0 : (byte) -1);
             }
@@ -198,21 +201,20 @@ public final class LodTiles {
         return 1f + (ratio - 1f) * alpha;
     }
 
-    /** The tile's largest factor, at least 1 so a quad's colour never darkens to make room. */
-    static float scale(byte[] tile) {
-        float max = 1f;
+    /** Each channel's largest factor, at least 1 so a quad's colour never darkens to make room. */
+    static float[] scale(byte[] tile) {
+        float[] max = UNSCALED.clone();
         for (int texel = 0; texel < TILE_BYTES; texel += 4) {
-            for (int c = 0; c < 3; c++) max = Math.max(max, factor(tile, texel, c));
+            for (int c = 0; c < 3; c++) max[c] = Math.max(max[c], factor(tile, texel, c));
         }
         return max;
     }
 
-    /** A quad's colour for a tile of this scale: brighter by the scale, each channel capped at 1. */
-    static int scaled(int argb, float scale) {
-        if (scale == 1f) return argb;
-        int r = Math.min(255, Math.round((argb >> 16 & 0xFF) * scale));
-        int g = Math.min(255, Math.round((argb >> 8 & 0xFF) * scale));
-        int b = Math.min(255, Math.round((argb & 0xFF) * scale));
+    /** A quad's colour for a tile of these scales: each channel brighter by its own, capped at 1. */
+    static int scaled(int argb, float[] scale) {
+        int r = Math.min(255, Math.round((argb >> 16 & 0xFF) * scale[0]));
+        int g = Math.min(255, Math.round((argb >> 8 & 0xFF) * scale[1]));
+        int b = Math.min(255, Math.round((argb & 0xFF) * scale[2]));
         return argb & 0xFF000000 | r << 16 | g << 8 | b;
     }
 

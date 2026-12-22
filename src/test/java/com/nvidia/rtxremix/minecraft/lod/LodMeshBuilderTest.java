@@ -62,7 +62,8 @@ class LodMeshBuilderTest {
         dh.putShort(LodMeshBuilder.DH_QUAD_BYTES + 14, (short) 7);
         dh.flip();
         LodGeometry geometry = LodGeometry.copyOf(List.of(dh), List.of());
-        LodMeshBuilder.Bucket tiled = new LodMeshBuilder.Bucket(new float[] {1f, 1f, 1.5f});
+        LodMeshBuilder.Bucket tiled = new LodMeshBuilder.Bucket(
+                new float[][] {LodTiles.UNSCALED, LodTiles.UNSCALED, {1.5f, 1.5f, 1.5f}});
         try {
             LodMeshBuilder.convert(geometry, LodMeshBuilder.Clip.NONE, 0, 0, tiled, water);
 
@@ -158,8 +159,8 @@ class LodMeshBuilderTest {
         top(dh, 16, 17, 70, 0, 1, LodMeshBuilder.ILLUMINATED_MATERIAL, 0xF0, 0xE0, 0x90);
         dh.flip();
         LodGeometry geometry = LodGeometry.copyOf(List.of(dh), List.of());
-        float[] scales = new float[10];
-        java.util.Arrays.fill(scales, 1f);
+        float[][] scales = new float[10][];
+        java.util.Arrays.fill(scales, LodTiles.UNSCALED);
         LodGlowTiles glowTiles = new LodGlowTiles((tile, x, y) -> 0xFFFFFFFF);
         LodMeshBuilder.Bucket tiled = new LodMeshBuilder.Bucket(scales);
         LodMeshBuilder.Bucket lampTile = new LodMeshBuilder.Bucket(glowTiles, 0, scales);
@@ -212,8 +213,8 @@ class LodMeshBuilderTest {
         offsetVertex(dh, 3, 70, 5, 16, 224, 16, LodMeshBuilder.FLAG_MODEL_UV, 0, 0, 9, STONE, NORTH);
         dh.flip();
         LodGeometry geometry = LodGeometry.copyOf(List.of(dh), List.of());
-        float[] scales = new float[10];
-        java.util.Arrays.fill(scales, 1f);
+        float[][] scales = new float[10][];
+        java.util.Arrays.fill(scales, LodTiles.UNSCALED);
         LodMeshBuilder.Bucket tiled = new LodMeshBuilder.Bucket(scales);
         LodMeshBuilder.Bucket cutout = new LodMeshBuilder.Bucket(scales);
         try {

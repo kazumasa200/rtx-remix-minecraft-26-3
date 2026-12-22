@@ -128,7 +128,7 @@ final class LodGlowTiles {
      * gives off light, whose texels glow by the table; lava, which the table does not hold,
      * glows whole.
      */
-    synchronized int slot(int generation, int tile, int argb, float scale, boolean cutOut, boolean lamp) {
+    synchronized int slot(int generation, int tile, int argb, float[] scale, boolean cutOut, boolean lamp) {
         long key = (cutOut ? 1L << 63 : 0L) | (lamp ? 1L << 62 : 0L) | (long) (generation & 0x3FFFFF) << 40
                 | (long) (tile & 0xFFFF) << 24 | argb & 0xFFFFFFL;
         Integer known = slots.get(key);
@@ -157,10 +157,10 @@ final class LodGlowTiles {
      * of, a block with no emissive map that only happens to share some colours with a lamp: a few
      * of its texels gone dark would have mottled it.
      */
-    private void write(int slot, int tile, int argb, float scale, boolean cutOut, LodGlowTable table) {
-        float r = (argb >> 16 & 0xFF) * scale;
-        float g = (argb >> 8 & 0xFF) * scale;
-        float b = (argb & 0xFF) * scale;
+    private void write(int slot, int tile, int argb, float[] scale, boolean cutOut, LodGlowTable table) {
+        float r = (argb >> 16 & 0xFF) * scale[0];
+        float g = (argb >> 8 & 0xFF) * scale[1];
+        float b = (argb & 0xFF) * scale[2];
         int[] colours = new int[TILE * TILE];
         boolean[] capped = new boolean[TILE * TILE];
         boolean[] counted = new boolean[TILE * TILE];
@@ -170,7 +170,7 @@ final class LodGlowTiles {
                 float fr = (texel >>> 24) / 255f, fg = (texel >> 16 & 0xFF) / 255f, fb = (texel >> 8 & 0xFF) / 255f;
                 int i = y * TILE + x;
                 colours[i] = clamp(r * fr) << 16 | clamp(g * fg) << 8 | clamp(b * fb);
-                capped[i] = Math.max(fr, Math.max(fg, fb)) * scale > CAPPED;
+                capped[i] = Math.max(fr * scale[0], Math.max(fg * scale[1], fb * scale[2])) > CAPPED;
                 counted[i] = !capped[i] && (texel & 0xFF) != 0;
             }
         }

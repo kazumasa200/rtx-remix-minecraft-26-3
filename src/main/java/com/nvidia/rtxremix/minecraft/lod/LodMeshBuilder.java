@@ -197,7 +197,7 @@ final class LodMeshBuilder {
      * show its tile in its colour as they glow (#46); without, it glows in its plain colour.
      */
     static RemixMesh build(LodGeometry geometry, Clip clip, int originX, int originZ,
-                           RemixMaterial solid, float[] tileScales, RemixMaterial cutout, RemixMaterial water,
+                           RemixMaterial solid, float[][] tileScales, RemixMaterial cutout, RemixMaterial water,
                            RemixMaterial glass, RemixMaterial glow, RemixMaterial lamp,
                            LodGlowTiles glowTiles, int tileGeneration, RemixMaterial glowTile,
                            RemixMaterial lampTile) {
@@ -505,7 +505,7 @@ final class LodMeshBuilder {
         final Paint paint;
         final boolean water;
         /** For {@link Paint#TILE}: the scales of the tiles uploaded when the build began. */
-        final float[] tileScales;
+        final float[][] tileScales;
         /** For {@link Paint#GLOW_TILE}: where the slots live, and the generation of the tiles read. */
         final LodGlowTiles glowTiles;
         final int tileGeneration;
@@ -529,7 +529,7 @@ final class LodMeshBuilder {
             this.tileGeneration = 0;
         }
 
-        Bucket(float[] tileScales) {
+        Bucket(float[][] tileScales) {
             this.paint = Paint.TILE;
             this.water = false;
             this.tileScales = tileScales;
@@ -537,7 +537,7 @@ final class LodMeshBuilder {
             this.tileGeneration = 0;
         }
 
-        Bucket(LodGlowTiles glowTiles, int tileGeneration, float[] tileScales) {
+        Bucket(LodGlowTiles glowTiles, int tileGeneration, float[][] tileScales) {
             this.paint = Paint.GLOW_TILE;
             this.water = false;
             this.tileScales = tileScales;
