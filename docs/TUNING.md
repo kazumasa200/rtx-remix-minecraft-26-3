@@ -145,7 +145,7 @@ lights too dim to matter at their distance.
 | `rtxremix.waterRapids.spawnBudgetPerTick` | Foam and mist particles spawned per tick near fast water. 0 turns the effect off | `WaterRapidParticleSpawner` |
 | `rtxremix.particles.fastAirCollision` | Take a fast path through particle collision when every swept cell is air. Set to false to disable the fast path | `ParticleStateMixin` |
 | `rtxremix.particles.fastAirCollisionMaxBlocks` | Largest sweep, in cells, that the fast path handles | `ParticleStateMixin` |
-| `rtxremix.atlas.vanillaPadding` | Keeps vanilla's border around each atlas sprite. By default atlases are stitched without one, so every power-of-two sprite sits on a multiple of its own size and the runtime's halving mips keep it apart from its neighbours until it is one texel; vanilla's border moves sprites off that grid and lets distant faces blend in their neighbours. The block atlas log line counts sprites off their grid | `AtlasPadding` |
+| `rtxremix.atlas.vanillaPadding` | Keeps vanilla's border around each atlas sprite and its order of sprites. By default atlases are stitched without one, so every power-of-two sprite sits on a multiple of its own size and the runtime's halving mips keep it apart from its neighbours until it is one texel; vanilla's border moves sprites off that grid and lets distant faces blend in their neighbours. Sprites of one size are also placed so that like colours stand together, which keeps distant ground its own colour in the mips past that texel. The block atlas log line counts sprites off their grid | `AtlasPadding` |
 
 ## Rain Surfaces
 

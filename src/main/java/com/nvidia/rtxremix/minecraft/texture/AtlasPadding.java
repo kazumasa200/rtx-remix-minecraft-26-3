@@ -19,8 +19,8 @@ package com.nvidia.rtxremix.minecraft.texture;
  */
 public final class AtlasPadding {
 
-    /** {@code -Drtxremix.atlas.vanillaPadding} keeps vanilla's border. */
-    private static final boolean VANILLA = Boolean.getBoolean("rtxremix.atlas.vanillaPadding");
+    /** {@code -Drtxremix.atlas.vanillaPadding} keeps vanilla's border and its order of sprites. */
+    public static final boolean VANILLA = Boolean.getBoolean("rtxremix.atlas.vanillaPadding");
 
     private AtlasPadding() { }
 

@@ -714,10 +714,18 @@ without a sprite border (`StitcherMixin`, `AtlasPadding`,
 `-Drtxremix.atlas.vanillaPadding` restores vanilla's): the runtime mips the
 whole atlas by halving it, and with no border the stitcher puts power-of-two
 sprites on multiples of their own size, so no mip blends a sprite with its
-neighbour (`AtlasSprites.offGrid` counts the exceptions in the block atlas log
-line). Vanilla animates sprites on the GPU, so `SpriteAtlasTextureMixin` reads
-each animation's state after `TextureAtlas.cycleAnimationFrames` and
-`AtlasAnimationForwarder` rebuilds the frames on the CPU, LabPBR channels in
+neighbour until the sprite is one texel (`AtlasSprites.offGrid` counts the
+exceptions in the block atlas log line). The mips past that average whole
+sprites, and ground seen far off at a shallow angle reads them: packed by name,
+grass took the brown and red sprites beside it and turned brown in the distance.
+So sprites of one size trade slots until like colours fill squares together
+(`AtlasOrder`), greys apart from colours, since the game tints grass and leaves
+from grey sprites. For grass two mips past its last texel, that took the drift
+from 55 levels of 255 to 3. The other channels, roughness and metal among them,
+follow the colours' slots. Vanilla animates sprites on the GPU, so
+`SpriteAtlasTextureMixin` reads each animation's state after
+`TextureAtlas.cycleAnimationFrames` and `AtlasAnimationForwarder` rebuilds the
+frames on the CPU, LabPBR channels in
 phase, and sends them in one batched `UpdateTextureFromMemory` call. Glyph pages
 are mirrored on upload (`CommandEncoderGlyphMirrorMixin`,
 `BitmapGlyphStagingMixin`), because vanilla assembles them on the GPU and never
