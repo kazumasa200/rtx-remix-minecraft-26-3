@@ -979,7 +979,14 @@ extract, is drawn as that billboard. Item-atlas particles are
 alpha-tested. Vanilla particle colours are
 lightmap tints, not albedos, and the runtime lights a blended particle from the
 radiance cache with no self-shadowing, so `ParticleTint` draws soot near-black
-to keep smoke dark over a lit floor.
+to keep smoke dark over a lit floor. That light is the fog's alone, which the sky
+never reaches, so under a rainy sky the splashes were black. Splashes and water
+drips (`RemixParticleRenderer.isWaterDrop`) are cut out and lit as surfaces
+instead, through a material of their own (`ParticleAtlasManager.getDropMaterial`),
+since one that names a blend type is blended whatever the instance says. It lets
+light through from behind, or a splash between the eye and a lamp is black. The
+other particles stay blended and dark under an overcast: as surfaces, bubbles
+under water lost their light, and redstone's dust would shade its own torch.
 
 **Entities.** A renderer's submits are captured after vanilla's own storage and
 feature renderers have had them (`VanillaFeatureCapture`): the capture passes hand

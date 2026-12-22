@@ -14,6 +14,7 @@ import com.nvidia.rtxremix.minecraft.RemixRenderer;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.nvidia.rtxremix.MaterialInfo;
 import com.nvidia.rtxremix.MaterialInfoOpaqueEXT;
+import com.nvidia.rtxremix.MaterialInfoOpaqueSubsurfaceEXT;
 import com.nvidia.rtxremix.RemixAPI;
 import com.nvidia.rtxremix.RemixException;
 import com.nvidia.rtxremix.TextureFormat;
@@ -37,7 +38,9 @@ import net.minecraft.resources.Identifier;
  * LabPBR atlas textures plus one atlas-wide {@link MaterialInfoOpaqueEXT} that
  * carries its own alpha test rather than draw-call alpha state. Blending is chosen
  * per instance by {@link RemixParticleRenderer} through {@link InstanceInfoBlendEXT},
- * so one material serves both the alpha-tested and the blended particle passes.
+ * so one material serves both the alpha-tested and the blended particle passes. Water
+ * drops take a second one over the same textures: a material that names a blend type
+ * is blended whatever the instance says, and they are lit as surfaces.
  *
  * <p>Mirrors {@link BlockTextureManager#buildAtlasMaterials} but operates on the
  * particle atlas and on the item atlas, which item particles such as the shards of
@@ -57,6 +60,7 @@ public class ParticleAtlasManager {
 
     private RemixMaterial material;
     private RemixMaterial itemMaterial;
+    private RemixMaterial dropMaterial;
 
     private boolean initialized;
     private boolean initFailed;
@@ -214,7 +218,11 @@ public class ParticleAtlasManager {
                         TextureFormat.RGBA8_UNORM, TexturePurpose.COLOR) : null;
 
         RemixMaterial atlasMaterial = buildOpaqueMaterial(albedoTex, normalTex, heightTex,
-                roughnessTex, metallicTex, emissiveTex);
+                roughnessTex, metallicTex, emissiveTex, false);
+        if (atlas.location().equals(TextureAtlas.LOCATION_PARTICLES)) {
+            dropMaterial = buildOpaqueMaterial(albedoTex, normalTex, heightTex,
+                    roughnessTex, metallicTex, emissiveTex, true);
+        }
         if (atlasMaterial != null) {
             LOGGER.info("{} initialized ({}x{}, {} sprites, normal={}, height={}, emissive={})",
                     name, atlasW, atlasH, sprites.size(), hasAnyNormal, hasAnyHeight, hasAnyEmissive);
@@ -224,15 +232,24 @@ public class ParticleAtlasManager {
 
     private RemixMaterial buildOpaqueMaterial(RemixTexture albedo, RemixTexture normal,
                                               RemixTexture height, RemixTexture roughness,
-                                              RemixTexture metallic, RemixTexture emissive) {
+                                              RemixTexture metallic, RemixTexture emissive,
+                                              boolean drops) {
         MaterialInfoOpaqueEXT.Builder ob = MaterialInfoOpaqueEXT.builder()
                 .albedoConstant(1f, 1f, 1f)
                 .roughnessConstant(1f)
                 .metallicConstant(0f)
-                .blendType(MaterialInfoOpaqueEXT.BLEND_TYPE_ALPHA)
-                .useDrawCallAlphaState(false)
-                .alphaTestType(4)
-                .alphaReferenceValue(10);
+                .useDrawCallAlphaState(drops);
+        if (drops) {
+            // The quad faces the eye, so a lamp beyond it lights only its back, and a splash
+            // before a torch was black: light passes through, mostly onwards, as through a drop.
+            // The sprite colours what scatters; as the transmittance it turned the drops teal.
+            ob.subsurfaceExt(MaterialInfoOpaqueSubsurfaceEXT.builder()
+                    .transmittanceColor(0.25f, 0.25f, 0.25f).diffusionProfile(false)
+                    .singleScatteringAlbedoTexture(albedo.getHandle()).volumetricAnisotropy(0.5f)
+                    .measurementDistance(0.75f).build());
+        } else {
+            ob.blendType(MaterialInfoOpaqueEXT.BLEND_TYPE_ALPHA).alphaTestType(4).alphaReferenceValue(10);
+        }
         if (roughness != null) ob.roughnessTexture(roughness.getHandle());
         if (metallic != null)  ob.metallicTexture(metallic.getHandle());
         if (height != null)    ob.heightTexture(height.getHandle()).displaceIn(0.02f);
@@ -249,6 +266,8 @@ public class ParticleAtlasManager {
     public RemixMaterial getMaterial()  { return material; }
     /** The item atlas's material, or null when the item atlas could not be captured. */
     public RemixMaterial getItemMaterial() { return itemMaterial; }
+    /** The particle atlas's material for water drops, which are cut out and lit as surfaces. */
+    public RemixMaterial getDropMaterial() { return dropMaterial; }
     public boolean isInitialized()     { return initialized; }
 
     private RemixTexture uploadTexture(String name, byte[] data, int w, int h, int fmt, int purpose) {
@@ -291,6 +310,7 @@ public class ParticleAtlasManager {
 
         material = null;
         itemMaterial = null;
+        dropMaterial = null;
         initialized = false;
         initFailed = false;
     }

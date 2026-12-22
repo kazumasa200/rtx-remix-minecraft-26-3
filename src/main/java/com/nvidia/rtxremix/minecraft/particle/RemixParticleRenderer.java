@@ -21,6 +21,7 @@ import com.nvidia.rtxremix.minecraft.util.DirectBufferPool;
 import com.nvidia.rtxremix.minecraft.profiling.ProfileScope;
 import com.nvidia.rtxremix.minecraft.RemixRenderer;
 import com.nvidia.rtxremix.minecraft.mixin.BillboardParticleAccessor;
+import com.nvidia.rtxremix.minecraft.mixin.DripParticleAccessor;
 import com.nvidia.rtxremix.minecraft.mixin.ParticleAccessor;
 import com.nvidia.rtxremix.minecraft.mixin.ParticleGroupAccessor;
 import com.nvidia.rtxremix.minecraft.mixin.ParticleManagerAccessor;
@@ -31,10 +32,12 @@ import net.minecraft.client.particle.ParticleGroup;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.renderer.state.level.ParticleGroupRenderState;
 import net.minecraft.client.particle.SingleQuadParticle;
+import net.minecraft.client.particle.WaterDropParticle;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.material.Fluids;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -85,11 +88,16 @@ public class RemixParticleRenderer {
 
     private static final int BLEND_PARTICLE = 1;
     private static final int BLEND_TERRAIN = 2;
+    private static final int BLEND_DROP = 3;
+
+    /** The alpha vanilla's particle shader discards below, 0.1. */
+    private static final int DROP_ALPHA_REFERENCE = 25;
 
     // The atlas a particle samples, which picks its material.
     private static final int SOURCE_TERRAIN = 0;
     private static final int SOURCE_PARTICLES = 1;
     private static final int SOURCE_ITEMS = 2;
+    private static final int SOURCE_DROPS = 3; // the particle atlas, for water drops
 
     private final RemixRenderer renderer;
     private final ParticleAtlasManager atlasManager;
@@ -99,6 +107,8 @@ public class RemixParticleRenderer {
     private long pNext;
     private InstanceInfoBlendEXT terrainBlendExt;
     private long terrainPNext;
+    private InstanceInfoBlendEXT dropBlendExt;
+    private long dropPNext;
 
     private int lastParticleCount;
     private int lastDrawCount;
@@ -135,6 +145,10 @@ public class RemixParticleRenderer {
             terrainBlendExt = InstanceInfoBlendEXT.textureTimesVertexColorAlphaTest(128);
             terrainPNext = terrainBlendExt.allocNative(0);
         }
+        if (dropBlendExt == null) {
+            dropBlendExt = InstanceInfoBlendEXT.textureTimesVertexColorAlphaTest(DROP_ALPHA_REFERENCE);
+            dropPNext = dropBlendExt.allocNative(0);
+        }
     }
 
     /**
@@ -168,9 +182,11 @@ public class RemixParticleRenderer {
         DynamicBucket terrainBucket = null;
         DynamicBucket particleBucket = null;
         DynamicBucket itemBucket = null;
+        DynamicBucket dropBucket = null;
         boolean terrainResolved = false;
         boolean particleResolved = false;
         boolean itemResolved = false;
+        boolean dropResolved = false;
 
         for (Particle particle : ((ParticleGroupAccessor) group).rtxremix$particles()) {
             if (!(particle instanceof SingleQuadParticle)) continue;
@@ -190,6 +206,12 @@ public class RemixParticleRenderer {
                     terrainResolved = true;
                 }
                 bucket = terrainBucket;
+            } else if (TextureAtlas.LOCATION_PARTICLES.equals(atlas) && isWaterDrop(particle)) {
+                if (!dropResolved) {
+                    dropBucket = resolveBucket(SOURCE_DROPS, blockTexMgr);
+                    dropResolved = true;
+                }
+                bucket = dropBucket;
             } else if (TextureAtlas.LOCATION_PARTICLES.equals(atlas)) {
                 if (!particleResolved) {
                     particleBucket = resolveBucket(SOURCE_PARTICLES, blockTexMgr);
@@ -331,7 +353,21 @@ public class RemixParticleRenderer {
     }
 
     private long drawPNext(int blendKind) {
-        return blendKind == BLEND_TERRAIN ? terrainPNext : pNext;
+        return switch (blendKind) {
+            case BLEND_TERRAIN -> terrainPNext;
+            case BLEND_DROP -> dropPNext;
+            default -> pNext;
+        };
+    }
+
+    /**
+     * Whether the particle is a splash or a water drip. The runtime lights a blended particle by its
+     * fog alone, which the sky never reaches, so under a rainy sky the splashes were black. These are
+     * cut out and lit as surfaces instead.
+     */
+    static boolean isWaterDrop(Particle particle) {
+        return particle instanceof WaterDropParticle
+                || particle instanceof DripParticleAccessor drip && drip.rtxremix$fluid() == Fluids.WATER;
     }
 
     private void publishFrameStats(PreparedFrame preparedFrame, int draws, int activeQuads) {
@@ -366,11 +402,15 @@ public class RemixParticleRenderer {
     private DynamicBucket resolveBucket(int source, BlockTextureManager blockTexMgr) {
         RemixMaterial material = resolveMaterial(source, blockTexMgr);
         if (material == null || !material.isAlive()) return null;
-        // Only particle-atlas sprites are the soft, glowing kind the particle category lights;
-        // block and item shards are alpha-tested pieces of solid things.
+        // Only particle-atlas sprites are the soft, glowing kind the particle category lights; block
+        // and item shards are alpha-tested pieces of solid things, and water drops are lit as such.
         boolean particleAtlas = source == SOURCE_PARTICLES;
         int categoryFlags = particleAtlas ? InstanceCategoryBit.PARTICLE : 0;
-        int blendKind = particleAtlas ? BLEND_PARTICLE : BLEND_TERRAIN;
+        int blendKind = switch (source) {
+            case SOURCE_PARTICLES -> BLEND_PARTICLE;
+            case SOURCE_DROPS -> BLEND_DROP;
+            default -> BLEND_TERRAIN;
+        };
         return getOrCreateBucket(
                 new BucketKey(material.getHandle(), categoryFlags, blendKind),
                 material, categoryFlags, blendKind);
@@ -381,6 +421,7 @@ public class RemixParticleRenderer {
             case SOURCE_TERRAIN -> blockTexMgr != null
                     ? blockTexMgr.getAtlasMaterial(BlockTextureManager.L_CUTOUT) : null;
             case SOURCE_ITEMS -> atlasManager.getItemMaterial();
+            case SOURCE_DROPS -> atlasManager.getDropMaterial();
             default -> atlasManager.getMaterial();
         };
     }
@@ -604,6 +645,11 @@ public class RemixParticleRenderer {
             terrainBlendExt.freeNative();
             terrainBlendExt = null;
             terrainPNext = 0;
+        }
+        if (dropBlendExt != null) {
+            dropBlendExt.freeNative();
+            dropBlendExt = null;
+            dropPNext = 0;
         }
 
         lastParticleCount = 0;

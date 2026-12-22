@@ -33,6 +33,7 @@
         "CommandEncoderGlyphMirrorMixin",
         "CuboidMixin",
         "DownloadingTerrainScreenMixin",
+        "DripParticleAccessor",
         "EntityRenderDispatcherMixin",
         "FoliageColorsMixin",
         "FrustumAccessor",

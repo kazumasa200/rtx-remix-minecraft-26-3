@@ -38,6 +38,8 @@ also part of every mod file name.
   longer draw as a red line
 - Distant ground keeps its colour: far grass no longer turns brown or red, nor
   sand and concrete dull, from the block textures packed beside theirs
+- Rain splashes and dripping water are blue again instead of black under a rainy
+  sky
 - Better End: its End sky no longer draws over the terrain and your hand with
   RTX on. While RTX is on, the End shows this mod's own dark sky instead of
   Better End's nebula (#49)

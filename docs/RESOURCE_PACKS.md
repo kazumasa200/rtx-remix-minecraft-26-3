@@ -298,7 +298,8 @@ Particle sidecars live beside the particle texture, at
 
 Particles emit at an intensity of 40 rather than the terrain's 100, so the same
 `_s` alpha reads dimmer on a particle than on a block. Their alpha test cuts at
-10, and their parallax displacement is 0.02.
+10, or at vanilla's 25 for rain splashes and water drips, and their parallax
+displacement is 0.02.
 
 Two things worth knowing:
 
