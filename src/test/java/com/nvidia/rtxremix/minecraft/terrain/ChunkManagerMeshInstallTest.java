@@ -55,6 +55,13 @@ class ChunkManagerMeshInstallTest {
     }
 
     @Test
+    void theGroundUnderfootDoesNotWaitBehindColumnsNotYetDrawn() {
+        assertFalse(ChunkManager.waitsForUnpublished(true, 6, 601, 6, 601), "the camera's own column");
+        assertFalse(ChunkManager.waitsForUnpublished(false, 40, 601, 6, 601), "a column with nothing drawn");
+        assertTrue(ChunkManager.waitsForUnpublished(true, 40, 601, 6, 601), "a far column drawn already");
+    }
+
+    @Test
     void columnCountsAsDrawnOnlyUpToTheSectionsItsMeshesWereBuiltWith() throws Exception {
         ChunkManager manager = new ChunkManager(null);
         try {

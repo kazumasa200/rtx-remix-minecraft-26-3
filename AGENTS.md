@@ -512,6 +512,11 @@ camera, or eight blocks of ground over it) rebuilds those columns whole, nearest
 first at the usual budget, after ten frames; coming up culls them again only
 after five seconds, so walking in and out of a cave mouth does not rebuild the
 view each time.
+A column with nothing published builds before one that only needs a rebuild, except
+within four chunks of the camera, where the nearest goes first
+(`ChunkManager.waitsForUnpublished`): a column counts as published once its first
+section arrives, even an empty one, and after a jump the ground underfoot waited
+behind the whole view, showing LOD terrain or nothing for ten seconds and more.
 Visibility is vanilla's `SectionOcclusionGraph`; the 1.21.1 allocation-free
 walk and coarse frustum index were not ported. Vanilla compiles a section only
 once it is in view, and the path tracer needs the ground behind and beside the

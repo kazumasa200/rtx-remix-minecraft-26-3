@@ -1464,8 +1464,9 @@ public class ChunkManager {
             }
         }
         dirtyBuildScratch.sort((left, right) -> {
-            if (left.hasPublishedState != right.hasPublishedState) {
-                return left.hasPublishedState ? 1 : -1;
+            boolean leftWaits = waitsForUnpublished(left.hasPublishedState, left.cx, left.cz, playerCx, playerCz);
+            if (leftWaits != waitsForUnpublished(right.hasPublishedState, right.cx, right.cz, playerCx, playerCz)) {
+                return leftWaits ? 1 : -1;
             }
             int distanceOrder = Long.compare(
                     columnDistanceSq(left, playerCx, playerCz),
@@ -2034,6 +2035,15 @@ public class ChunkManager {
             }
         }
         return fingerprints;
+    }
+
+    /**
+     * Whether a column's rebuild waits until every column with nothing drawn yet has been built.
+     * Near the camera none does: a column counts as published once its first section has arrived,
+     * even an empty one, and after a jump the ground underfoot waited behind the whole view.
+     */
+    static boolean waitsForUnpublished(boolean published, int cx, int cz, int cameraCx, int cameraCz) {
+        return published && !DeepCaveCull.near(cx, cz, cameraCx, cameraCz);
     }
 
     private static long columnDistanceSq(ColumnRenderState state, int cx, int cz) {
