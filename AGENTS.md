@@ -871,20 +871,31 @@ band of one stop, less the atmosphere they let through, since at night the sky
 outshines a moonlit cloud; the sky matte is scene-linear, so sunlit cloud is not
 clipped at 1 nor its shade crushed by an sRGB decode. Until any band has been measured,
 as when the only clouds lie below the camera, each band holds a guess from how
-bright the clear upper sky shows against its radiance; without it the clouds'
-scene-linear light went onto the image unscaled and showed flat white. Over the
-sky they replace the dome's clouds outright, over the sky behind those: read out
-of the image through thin dome clouds, using the panorama the dome shows
-(`VolumetricCloudGenerator.shownPanoramaTexture`), and where they are thick, the
-atmosphere the dome light shows (`CloudField.skyTexture`). The image shows that
-atmosphere about half as bright as the clouds' calibration would bring it, and
-its tone mapper mixes the channels, so the clear sky on screen is measured
-against it twice more: per brightness band, a mean in stops that drops the
-samples more than a stop from the plain mean, so no star, moon or lamp's bloom
-passes for sky, and per band of elevation for what that still leaves. Each of
-these rows reads every other sample each way on one thread per band, and a
-median found by halving there cost four to seven milliseconds a frame at 4K;
-the composite reads the rows once resolved, one linear read each. A
+bright the clear upper sky shows against its radiance. With no guess either, in a
+view that has shown neither opaque cloud nor high clear sky yet, the image keeps
+the dome's clouds: the marched ones' scene-linear light went onto it unscaled and
+showed flat white. Each measured band keeps the exposure it was measured at, told
+by the clear sky or read back from the figure itself: with no clear sky in view,
+as a band is first measured, and in rain, whose overcast can dim the sky by more
+than the clouds. It gives way to the guess once the image's exposure is under a
+quarter of that (`STALE_EXPOSURE`), never in rain: from the ground few clouds
+count as opaque, so one measured in an overexposed image, or at night, held until
+the view was turned up, and the clouds stayed white. At one hour the exposure told
+by the sky varies threefold with the view, toward the sun and away. A band never
+measured takes the nearest one's figure, brought down along the tone curve's
+shoulder for a brighter band: a dim band's, taken as it was, showed every brighter
+cloud flat white. Over the sky they replace the dome's clouds outright, over the
+sky behind those: read out of the image through thin dome clouds, using the
+panorama the dome shows (`VolumetricCloudGenerator.shownPanoramaTexture`), and
+where they are thick, the atmosphere the dome light shows
+(`CloudField.skyTexture`). The image shows that atmosphere about half as bright as
+the clouds' calibration would bring it, and its tone mapper mixes the channels, so
+the clear sky on screen is measured against it twice more: per brightness band, a
+mean in stops that drops the samples more than a stop from the plain mean, so no
+star, moon or lamp's bloom passes for sky, and per band of elevation for what that
+still leaves. Each of these rows reads every other sample each way on one thread
+per band, and a median found by halving there cost four to seven milliseconds a
+frame at 4K; the composite reads the rows once resolved, one linear read each. A
 sky kept per band of elevation instead held whatever it last saw, the day's
 white at the horizon into the night, and spread the moon's glow and the lamps'
 bloom along its band, which the clouds' thin edges showed as pale rims. Within a

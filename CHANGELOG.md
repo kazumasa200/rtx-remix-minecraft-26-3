@@ -46,6 +46,8 @@ also part of every mod file name.
   shown as Distant Horizons' LODs, until the rest of the view has loaded
 - Rain splashes and dripping water are blue again instead of black under a rainy
   sky
+- Unbound clouds no longer turn flat white now and then, which lasted for as long
+  as the view was held still
 - At night, distant buildings behind a row of lamps fade into the dark sky beside
   them instead of standing out as pale outlines through the lamps' glow
 - At night, distant lamps and lit windows shine through haze and rain instead of

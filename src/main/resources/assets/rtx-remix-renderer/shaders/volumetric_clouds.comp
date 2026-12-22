@@ -225,7 +225,9 @@ void main() {
         vec4 current = marchClouds(direction, pixel);
         // The cirrus lies far above, so it shows only through what the clouds let pass.
         current += (1.0 - current.a) * cirrusLayer(direction);
-        history = mix(history, current, HistoryWeight);
+        // Restarted outright, not mixed by a weight of one: the texture starts with whatever its
+        // memory held, and a NaN times zero stays a NaN for good.
+        history = HistoryWeight >= 1.0 ? current : mix(history, current, HistoryWeight);
         imageStore(HistoryImage, pixel, history);
     }
     imageStore(OutputImage, pixel, vec4(max(history.rgb, vec3(0.0)), clamp(history.a, 0.0, 1.0)));

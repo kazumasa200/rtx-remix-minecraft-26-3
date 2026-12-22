@@ -634,6 +634,11 @@ public final class LensEffects {
                 return textureLod(CloudCalibration, vec2(u, (float(row) + 0.5) / 3.0), 0.0).rgb;
             }
 
+            // Whether the clouds' exposure is known at all: measured, or guessed from the clear sky.
+            bool cloudsMeasured() {
+                return texelFetch(CloudCalibration, ivec2(0), 0).a > 0.5;
+            }
+
             // What the image multiplies a cloud's light by, between the bands around its brightness.
             vec3 cloudExposure(vec3 colour) {
                 return calibrationAt(bandPosition(colour), 0);
@@ -1158,14 +1163,15 @@ public final class LensEffects {
     // frame's exposure, is taken off as well: at night the sky outshines a moonlit cloud, and
     // a twentieth of it still tinted the night's bands blue. Eased toward from last frame's,
     // and kept while the frame shows no opaque cloud of that brightness in the sky; a measured
-    // band has alpha 1. A second row measures the clear sky against the atmosphere the dome light
-    // shows, channel by channel, which the image shows about half as bright as the clouds' row
+    // band has alpha 1 plus the exposure it was measured at, so that one the image has since left
+    // is told (STALE_EXPOSURE). A second row measures the clear sky against the atmosphere the
+    // dome light shows, channel by channel, which the image shows about half as bright as the clouds' row
     // would bring it, and a third keeps, per band of elevation from the horizon up, how the
-    // image's clear sky still differs from the atmosphere at that exposure. A band that has never been measured, as when the only clouds lie below
-    // the camera, holds a guess with alpha one half: the exposure that brings the clear upper
-    // sky's radiance to how bright the image shows it, through a Reinhard shoulder. With no
-    // band at all, the clouds' scene-linear light went onto the image as it was and showed flat
-    // white.
+    // image's clear sky still differs from the atmosphere at that exposure. A band that has never
+    // been measured, as when the only clouds lie below the camera, or whose measurement went stale,
+    // holds a guess with alpha one half: the exposure that brings the clear upper sky's radiance to
+    // how bright the image shows it, through a Reinhard shoulder. With no band at all, the image
+    // keeps its own clouds (cloudsMeasured).
     private static final String CLOUD_CALIBRATION_FRAGMENT_SHADER = """
             #version 330 core
             out vec4 fragColor;
@@ -1182,11 +1188,19 @@ public final class LensEffects {
             // light: measured then, the clouds took noon's colours into midnight. The clouds'
             // row holds its guess meanwhile and the sky's rows hold what they had.
             uniform float Measure;
+            // The rain's strength, 0 to 1. Its overcast can dim the sky by more than the clouds: at
+            // dusk the exposure the sky told was a sixth of theirs.
+            uniform float Rain;
 
             // The image's tone curve keeps the mid-tones brighter than Reinhard's through the same
             // sky: at one and a half times the exposure, guessed clouds matched measured ones to a
             // tenth.
             const float GUESS_EXPOSURE_GAIN = 1.5;
+            // A measurement taken while the image showed the sky this many times brighter gives way
+            // to the guess. Seen from the ground, clouds are too hazed to count as opaque, so one
+            // taken in an overexposed image, or at night, stood until the view was turned up, and
+            // the clouds showed white. At one hour the exposure varies threefold with the view.
+            const float STALE_EXPOSURE = 4.0;
             // A band of the clear sky's rows measured on fewer samples took a star or the moon for
             // the sky, and the moon's glow turned green.
             const float MIN_SKY_SAMPLES = 8.0;
@@ -1328,20 +1342,38 @@ public final class LensEffects {
                         }
                     }
                 }
+                // Zero with too little clear sky in view to tell; bounded for the half floats it is
+                // kept in, since a dark night's sky divides by next to nothing.
+                float exposure = 0.0;
+                if (skySamples >= 8.0 && SkyLuminance > 0.0) {
+                    float sky = clamp(skyShown / skySamples, 1.0e-4, 0.95);
+                    exposure = min(GUESS_EXPOSURE_GAIN * sky / ((1.0 - sky) * SkyLuminance), 1.0e4);
+                }
+                float centre = exp2(float(bin) + LOWEST_BAND_LOG2 + 0.5);
                 if (Measure < 0.5 || weights < 3.0 || min(marched.r, min(marched.g, marched.b)) < 1.0e-4 * weights) {
-                    if (previous.a >= 1.0 || skySamples < 8.0 || SkyLuminance <= 0.0) {
+                    if (exposure <= 0.0 || previous.a >= 1.0
+                            && (Rain > 0.0 || previous.a - 1.0 < STALE_EXPOSURE * exposure)) {
                         fragColor = previous;
                         return;
                     }
-                    float sky = clamp(skyShown / skySamples, 1.0e-4, 0.95);
-                    float exposure = GUESS_EXPOSURE_GAIN * sky / ((1.0 - sky) * SkyLuminance);
-                    float centre = exp2(float(bin) + LOWEST_BAND_LOG2 + 0.5);
                     vec3 guess = vec3(exposure / (1.0 + exposure * centre));
                     fragColor = vec4(previous.a > 0.0 ? mix(previous.rgb, guess, Follow) : guess, 0.5);
                     return;
                 }
                 vec3 current = shown / marched;
-                fragColor = vec4(previous.a > 0.0 ? mix(previous.rgb, current, Follow) : current, 1.0);
+                // Eased from what the band is shown at, not from its guess, which dates from whenever
+                // clear sky was last in view: a night's flashed up for a second by day.
+                current = cloudsMeasured() ? mix(calibrationAt(float(bin), 0), current, Follow) : current;
+                // Where the clear sky does not tell the exposure, or the band was not measured
+                // before, it is read back from the figure along the guess's curve, so the two never
+                // part: kept with too low an exposure, a night's figure is never told as stale and
+                // whites out the day.
+                float alpha = mix(previous.a, 1.0 + exposure, Follow);
+                if (exposure <= 0.0 || Rain > 0.0 || previous.a < 1.0) {
+                    float figure = dot(current, LUMA);
+                    alpha = 1.0 + figure / max(1.0 - figure * centre, 0.25);
+                }
+                fragColor = vec4(current, alpha);
             }
             """;
 
@@ -1352,18 +1384,20 @@ public final class LensEffects {
     private static final String CALIBRATION_RESOLVE_FRAGMENT_SHADER = """
             #version 330 core
             out vec4 fragColor;
-            """ + "const int CALIBRATION_BINS = " + CALIBRATION_BINS + ";\n" + """
+            """ + CALIBRATION_BANDS + """
             uniform sampler2D CalibrationRows;
 
-            // A row's band, or the nearest one at least this fresh, from the given distance on;
-            // alpha zero when none is.
-            vec4 nearest(int bin, int row, float freshness, int from) {
+            // A row's band, or the nearest one at least this fresh, from the given distance on, and
+            // which it is; alpha zero when none is.
+            vec4 nearest(int bin, int row, float freshness, int from, out int at) {
                 for (int d = from; d < CALIBRATION_BINS; d++) {
-                    vec4 below = texelFetch(CalibrationRows, ivec2(max(bin - d, 0), row), 0);
+                    at = max(bin - d, 0);
+                    vec4 below = texelFetch(CalibrationRows, ivec2(at, row), 0);
                     if (below.a >= freshness) {
                         return below;
                     }
-                    vec4 above = texelFetch(CalibrationRows, ivec2(min(bin + d, CALIBRATION_BINS - 1), row), 0);
+                    at = min(bin + d, CALIBRATION_BINS - 1);
+                    vec4 above = texelFetch(CalibrationRows, ivec2(at, row), 0);
                     if (above.a >= freshness) {
                         return above;
                     }
@@ -1371,27 +1405,38 @@ public final class LensEffects {
                 return vec4(0.0);
             }
 
+            vec4 nearest(int bin, int row, float freshness, int from) {
+                int at;
+                return nearest(bin, row, freshness, from, at);
+            }
+
             // A clouds' band, or the nearest one measured on opaque cloud, or with none measured
             // yet, the band's guess from the clear sky. Guesses beside measured bands blotched the
-            // clouds where the two disagreed.
-            vec3 cloudBin(int bin) {
-                vec4 measured = nearest(bin, 0, 1.0, 0);
+            // clouds where the two disagreed. Alpha zero with no guess either, for cloudsMeasured.
+            vec4 cloudBin(int bin) {
+                int at;
+                vec4 measured = nearest(bin, 0, 1.0, 0, at);
                 if (measured.a >= 1.0) {
-                    return measured.rgb;
+                    // Lent to a brighter band, the figure comes down along the tone curve's shoulder:
+                    // a dim band's, lent as it was, showed every brighter cloud flat white.
+                    vec2 light = (measured.a - 1.0) * exp2(vec2(at, bin) + LOWEST_BAND_LOG2 + 0.5);
+                    return vec4(measured.rgb * min((1.0 + light.x) / (1.0 + light.y), 1.0), 1.0);
                 }
                 vec4 own = texelFetch(CalibrationRows, ivec2(bin, 0), 0);
-                return own.a > 0.0 ? own.rgb : vec3(1.0);
+                return own.a > 0.0 ? vec4(own.rgb, 1.0) : vec4(1.0, 1.0, 1.0, 0.0);
             }
 
             void main() {
                 int bin = int(gl_FragCoord.x);
                 int row = int(gl_FragCoord.y);
-                vec3 resolved;
                 if (row == 0) {
-                    resolved = cloudBin(bin);
-                } else if (row == 1) {
+                    fragColor = cloudBin(bin);
+                    return;
+                }
+                vec3 resolved;
+                if (row == 1) {
                     vec4 sky = nearest(bin, 1, 1.0, 0);
-                    resolved = sky.a >= 1.0 ? sky.rgb : cloudBin(bin);
+                    resolved = sky.a >= 1.0 ? sky.rgb : cloudBin(bin).rgb;
                 } else {
                     // Passing over by the band's trust: turning at once to a neighbour as the band
                     // went stale, and back as it returned, stepped the clouds' sky whenever walking
@@ -2302,6 +2347,11 @@ public final class LensEffects {
             // softer than the marched ones, as a white outline around everything against an
             // overcast (#42). Between the two they blend.
             vec3 clouds(vec2 uv, vec3 colour, float axial, float share, float open, float sky) {
+                // Their scene-linear light went onto the image as it was and showed flat white, for
+                // as long as the view held neither opaque cloud nor high clear sky to measure.
+                if (!cloudsMeasured()) {
+                    return colour;
+                }
                 vec3 nearLand;
                 if (share > 0.0 && open < 1.0) {
                     nearLand = mix(cloudsOverLand(uv, colour, isSky(axial) ? Far : axial), colour, sky);
@@ -3106,6 +3156,7 @@ public final class LensEffects {
                 calibrationPhase = 1 - calibrationPhase;
                 float[] light = CloudField.light();
                 cloudCalibrationProgram.set("SkyLuminance", luminance(light[6], light[7], light[8]));
+                cloudCalibrationProgram.set("Rain", rain);
                 GL45C.glDrawArrays(GL45C.GL_TRIANGLES, 0, 3);
                 calibrationCurrent = next;
 
