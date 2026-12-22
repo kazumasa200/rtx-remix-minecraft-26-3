@@ -42,6 +42,8 @@ also part of every mod file name.
   sky
 - At night, distant buildings behind a row of lamps fade into the dark sky beside
   them instead of standing out as pale outlines through the lamps' glow
+- At night, distant lamps and lit windows shine through haze and rain instead of
+  fading out with the land around them
 - A beacon's beam no longer tints the Unbound clouds, nor outlines them in blue,
   around it and wherever you look afterwards
 - Better End: its End sky no longer draws over the terrain and your hand with

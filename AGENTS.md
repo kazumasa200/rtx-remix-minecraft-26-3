@@ -918,9 +918,10 @@ what lies behind, so around a lamp the haze and the clouds only brighten the
 image and, after sunset, the clouds' shadows leave it: faded, clouded or
 shaded with the distant land behind, the flame went out and the land showed
 through the glow as pale outlines.
-The lamps the map finds fade in the haze by their own distance, which it carries
-beside their glow: kept whole, a far shore's lamps shone through heavy rain as if
-it were clear, two and a half times the light of the picture.
+The haze leaves whole every pixel the map calls lit, distant lamps with it, so at
+night a far shore's lamps and windows shine through the rain. That is the
+maintainer's choice: fading them by their own distance (e395152) gave the picture
+less than half the light.
 Sky seen through stained glass, ice or water within 32 blocks stays as the
 runtime draws it, its own clouds there tinted with it, and the sky's measures
 leave it out (`GlassVolume`, a window of the see-through blocks around the
