@@ -29,9 +29,13 @@ also part of every mod file name.
   against 12.3 (upstream #120)
 - The runtime's crash reports name this mod, its version and build, the
   Minecraft version and the loader, instead of javaw.exe (upstream #133)
+- Lit windows and other glowing blocks keep their brightness at a distance and
+  seen from the side, where they used to dim, so a city at night looks brighter
 
 ### Fixed
 
+- Glowing blocks seen edge on, such as a floor of sea lanterns at eye level, no
+  longer draw as a red line
 - Better End: its End sky no longer draws over the terrain and your hand with
   RTX on. While RTX is on, the End shows this mod's own dark sky instead of
   Better End's nebula (#49)

@@ -167,11 +167,12 @@ public final class RemixBridge {
 
     /**
      * @param pixelData direct ByteBuffer containing raw pixel data
+     * @param flags     {@code remixapi_TextureFromMemoryFlags}
      * @return native handle, or 0 on failure
      */
     public static native long createTextureFromMemory(
             long hash, ByteBuffer pixelData,
-            int width, int height, int format, int purpose);
+            int width, int height, int format, int purpose, int flags);
 
     /** @return native handle, or 0 on failure */
     public static native long createTextureFromFile(String filePath);

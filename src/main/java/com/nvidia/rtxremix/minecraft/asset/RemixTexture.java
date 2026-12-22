@@ -23,14 +23,21 @@ public class RemixTexture extends RemixAssetBase {
     private int height;
     private int format;
     private int purpose;
+    private int flags;
     private ByteBuffer pixelData;
 
     public RemixTexture(int width, int height, int format, int purpose, ByteBuffer pixelData) {
+        this(width, height, format, purpose, pixelData, 0);
+    }
+
+    /** @param flags {@link TextureFromMemoryInfo#flags} */
+    public RemixTexture(int width, int height, int format, int purpose, ByteBuffer pixelData, int flags) {
         this.width = width;
         this.height = height;
         this.format = format;
         this.purpose = purpose;
         this.pixelData = pixelData;
+        this.flags = flags;
     }
 
     @Override
@@ -42,6 +49,7 @@ public class RemixTexture extends RemixAssetBase {
         info.format = format;
         info.purpose = purpose;
         info.pixelData = pixelData;
+        info.flags = flags;
 
         long result = api.createTextureFromMemory(info);
         Reference.reachabilityFence(pixelData);

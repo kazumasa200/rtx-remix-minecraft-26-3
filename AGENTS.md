@@ -740,9 +740,13 @@ after anything writes to that GPU texture (`GpuTextureReadback`,
 sprites translucent; doors, flowers and the like become cutout. Only terrain
 whose sprite has texels in the emissive atlas takes an atlas material that
 samples it (`_emissive` buckets, `getAtlasMaterialWithoutEmission` for the
-rest): a face seen edge on samples the atlas's coarsest mip, where the glow of
-every lamp, torch and lava texel is averaged, and drew yellow lines along the
-planes through the camera at night.
+rest). The emissive atlas has no mips (`TextureFromMemoryInfo.NO_MIPMAPS`): a face
+seen edge on samples an atlas's coarsest mip, the average of every glowing texel,
+which drew a floor of sea lanterns at eye level as a red line, and a far lit
+window averaged its glow with the black around its sprite and dimmed. A pixel
+reads one texel of the glow instead, and the denoiser averages them over frames;
+over a city at night 4 to 7% more pixels change between frames. The other atlases
+keep their mips, so their edge-on faces still take the atlas's average.
 
 
 **Water and weather.** `WaterNormals` holds the water normal map, and raindrop
@@ -1301,11 +1305,14 @@ RTX Remix C API. It must never import `net.minecraft` or `net.fabricmc`;
 `RemixJavaBoundaryTest.shimSourcesDoNotImportMinecraftOrFabric` enforces this
 boundary across `rtxremix-java/src/`. Keep game-state capture and Fabric
 integration in the mod, not in the shim. Wrapper and affected mod callers
-change in the same pull request. The fork's own features add nothing to the
-wrapper: they reuse the existing batched `updateTextureFromMemory`,
-config-variable and config-layer entry points. The wrapper changes only by
-taking upstream's changes to it (Java 8 compatibility, the `remixCall` fault
-guard, crash dumps without the sign-in token, the water normal generator).
+change in the same pull request. The fork's own features reuse the existing
+batched `updateTextureFromMemory`, config-variable and config-layer entry points.
+The wrapper otherwise changes by taking upstream's changes to it (Java 8
+compatibility, the `remixCall` fault guard, crash dumps without the sign-in
+token, the water normal generator), so that those keep merging. The one addition
+of the fork's own is the `flags` argument of `createTextureFromMemory`, which
+carries a field the C API already had: without it no texture can be made without
+mips, and no runtime option does that for one texture.
 
 The wrapper's source of truth, in order, is:
 

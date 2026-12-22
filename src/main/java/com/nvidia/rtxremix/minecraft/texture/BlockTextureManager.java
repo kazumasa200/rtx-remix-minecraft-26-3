@@ -13,6 +13,7 @@ import com.nvidia.rtxremix.MaterialInfoTranslucentEXT;
 import com.nvidia.rtxremix.RemixAPI;
 import com.nvidia.rtxremix.RemixException;
 import com.nvidia.rtxremix.TextureFormat;
+import com.nvidia.rtxremix.TextureFromMemoryInfo;
 import com.nvidia.rtxremix.TexturePurpose;
 import com.nvidia.rtxremix.minecraft.RemixRenderer;
 import com.nvidia.rtxremix.minecraft.asset.RemixMaterial;
@@ -124,9 +125,8 @@ public class BlockTextureManager {
      * Atlas materials by {@link RedstoneEmission}, then {@link #PLAIN} or {@link #SUBSURFACE},
      * then layer type. {@link RedstoneEmission#NONE} without subsurface samples the emissive
      * atlas and is what a sprite with texels there uses. Subsurface materials, and
-     * {@link RedstoneEmission#UNPOWERED}, sample no emissive atlas: a face seen edge on would
-     * otherwise average every lamp, torch and lava texel into a yellow line at night. An
-     * emitting sprite takes the plain emissive material and loses its subsurface scattering.
+     * {@link RedstoneEmission#UNPOWERED}, sample no emissive atlas, as nothing they draw glows.
+     * An emitting sprite takes the plain emissive material and loses its subsurface scattering.
      * {@link RedstoneEmission#POWERED} emits the albedo, which the runtime tints by the dust's
      * power colour. Unpowered subsurface dust reuses the ordinary subsurface material: with
      * subsurface on, both sample no emissive atlas. Blended layers have no powered-dust variant.
@@ -646,8 +646,11 @@ public class BlockTextureManager {
                 TextureFormat.R8_UNORM, TexturePurpose.DATA);
         RemixTexture metallicTex  = upload(api, "atlas_metallic", metallicAtlas, atlasW, atlasH,
                 TextureFormat.R8_UNORM, TexturePurpose.DATA);
+        // Without mips: a face seen edge on reads the coarsest one, the average of every glowing
+        // sprite, and a floor of sea lanterns at eye level drew as a red line. A far face read its
+        // glow averaged with the black around its sprite, and dimmed.
         RemixTexture emissiveTex  = hasAnyEmissive ? upload(api, "atlas_emissive", emissiveAtlas, atlasW, atlasH,
-                TextureFormat.RGBA8_UNORM, TexturePurpose.COLOR) : null;
+                TextureFormat.RGBA8_UNORM, TexturePurpose.COLOR, TextureFromMemoryInfo.NO_MIPMAPS) : null;
         atlasEmissive = emissiveTex;
         RemixTexture sssTex       = hasAnySSS ? upload(api, "atlas_sss", sssThicknessAtlas, atlasW, atlasH,
                 TextureFormat.RGBA8_UNORM, TexturePurpose.DATA) : null;
@@ -1255,8 +1258,7 @@ public class BlockTextureManager {
 
     /**
      * The atlas material without the emissive atlas. Non-emitting terrain shares it with
-     * unpowered dust: both must stay dark when a coarse mip would otherwise average in
-     * every lamp in the atlas.
+     * unpowered dust.
      */
     public RemixMaterial getAtlasMaterialWithoutEmission(int layerType) {
         return getAtlasMaterial(layerType, false, RedstoneEmission.UNPOWERED);
@@ -1536,10 +1538,15 @@ public class BlockTextureManager {
     // ====================================================================
 
     private RemixTexture upload(RemixAPI api, String name, byte[] data, int w, int h, int fmt, int purpose) {
+        return upload(api, name, data, w, h, fmt, purpose, 0);
+    }
+
+    private RemixTexture upload(RemixAPI api, String name, byte[] data, int w, int h, int fmt, int purpose,
+                                int flags) {
         ByteBuffer buf = DirectBufferPool.acquire(data.length);
         buf.put(data).flip();
         try {
-            RemixTexture tex = new RemixTexture(w, h, fmt, purpose, buf);
+            RemixTexture tex = new RemixTexture(w, h, fmt, purpose, buf, flags);
             RemixTextureStore.get().create(tex);
             managedTextures.add(tex);
             return tex;

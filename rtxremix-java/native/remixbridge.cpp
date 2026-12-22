@@ -1135,7 +1135,7 @@ Java_com_nvidia_rtxremix_RemixBridge_destroyMaterial(JNIEnv*, jclass, jlong h)
 
 JNIEXPORT jlong JNICALL
 Java_com_nvidia_rtxremix_RemixBridge_createTextureFromMemory(JNIEnv* env, jclass,
-    jlong hash, jobject pixelData, jint width, jint height, jint format, jint purpose)
+    jlong hash, jobject pixelData, jint width, jint height, jint format, jint purpose, jint flags)
 {
     if (!g_inited || !g_remix.CreateTextureFromMemory) return 0;
 
@@ -1147,6 +1147,7 @@ Java_com_nvidia_rtxremix_RemixBridge_createTextureFromMemory(JNIEnv* env, jclass
     info.height    = (uint32_t)height;
     info.format    = (remixapi_ImageFormat)format;
     info.purpose   = (remixapi_TexturePurpose)purpose;
+    info.flags     = (remixapi_TextureFromMemoryFlags)flags;
 
     remixapi_TextureHandle handle = nullptr;
     remixapi_ErrorCode rc = remixCall([&] { return g_remix.CreateTextureFromMemory(&info, &handle); });

@@ -434,7 +434,7 @@ public class RemixAPI {
         checkInitialized();
         long handle = RemixBridge.createTextureFromMemory(
                 info.hash, info.pixelData,
-                info.width, info.height, info.format, info.purpose);
+                info.width, info.height, info.format, info.purpose, info.flags);
         if (handle == 0) {
             throw new RemixException("CreateTextureFromMemory failed",
                     ErrorCode.GENERAL_FAILURE);
