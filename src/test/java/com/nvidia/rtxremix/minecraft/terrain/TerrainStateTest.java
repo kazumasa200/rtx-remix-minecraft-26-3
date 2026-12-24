@@ -531,6 +531,45 @@ class TerrainStateTest {
                 "the incremental flood on the published set must be timed");
     }
 
+    /** Open ground at section 0 over sealed rock at -1, and a platform alone in section 3 over it. */
+    private static TerrainState platformOverGround() {
+        TerrainState terrain = new TerrainState(64, 1_000_000_000L, 0L);
+        long open = -1L;
+        for (int cx = 0; cx <= 2; cx++) {
+            for (int cz = 0; cz <= 2; cz++) {
+                addSection(terrain, cx, 0, cz, open, 0, open, open, open, open);
+                addSection(terrain, cx, -1, cz, 0, 0, 0, 0, 0, 0);
+            }
+        }
+        terrain.addSection(1, 3, 1, 1, new Object(), open, open, open, open, open, open, new long[64]);
+        terrain.setPlayerPos(1, 1);
+        terrain.setPlayerBlockPos(24, 3 * 16 + 5, 24);
+        terrain.ensureReachabilityOnce();
+        return terrain;
+    }
+
+    @Test
+    void aPlatformInTheAirReachesTheLightsBelowThroughMissingSections() {
+        TerrainState terrain = platformOverGround();
+
+        assertTrue(terrain.isSectionReachableForLights(1, 1, 0), "straight below the platform");
+        assertTrue(terrain.isSectionReachableForLights(0, 2, 0), "a column beside it");
+        assertFalse(terrain.isSectionReachableForLights(1, 1, -1), "sealed under the ground");
+    }
+
+    @Test
+    void aSectionThatSealsAirTheFloodCrossedIsFloodedAgain() {
+        TerrainState terrain = platformOverGround();
+        for (int cx = 0; cx <= 2; cx++) {
+            for (int cz = 0; cz <= 2; cz++) {
+                addSection(terrain, cx, 1, cz, 0, 0, 0, 0, 0, 0);
+            }
+        }
+        framesUntilPublished(terrain);
+
+        assertFalse(terrain.isSectionReachableForLights(1, 1, 0), "a roof now covers the ground");
+    }
+
     private static BlockLightKey lightKey(String path) {
         return new BlockLightKey(BlockPos.ZERO, Identifier.fromNamespaceAndPath("test", path), 0);
     }

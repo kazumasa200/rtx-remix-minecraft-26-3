@@ -112,6 +112,8 @@ also part of every mod file name.
   between the hands, and a beacon's beam no longer tears for a frame every two
   seconds. In a world older than a few hundred days, held flames and smoke move
   smoothly instead of in steps (upstream #171)
+- Lights below no longer all go out when you stand on a block or a small
+  platform high in the air with nothing else around it (upstream #151)
 
 ## 0.4.0-pre.15 - 2026-12-18
 

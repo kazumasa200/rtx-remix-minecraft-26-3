@@ -716,7 +716,7 @@ public class TerrainState {
         long effTop = reachableFaces[0] & se.topFaceMask;
         if (effTop != 0) {
             SectionEntry above = col.section(sy + 1);
-            if (above != null && (effTop & above.bottomFaceMask) != 0) {
+            if (passable(above, sy + 1) && (above == null || (effTop & above.bottomFaceMask) != 0)) {
                 long k = pack3DKey(cx, cz, sy + 1);
                 markReachable(buildingReachable, buildingColumns, k, cx, cz, sy + 1, 1);
                 bfsQEnqueue(cx, cz, sy + 1, 1);
@@ -727,7 +727,7 @@ public class TerrainState {
         long effBottom = reachableFaces[1] & se.bottomFaceMask;
         if (effBottom != 0) {
             SectionEntry below = col.section(sy - 1);
-            if (below != null && (effBottom & below.topFaceMask) != 0) {
+            if (passable(below, sy - 1) && (below == null || (effBottom & below.topFaceMask) != 0)) {
                 long k = pack3DKey(cx, cz, sy - 1);
                 markReachable(buildingReachable, buildingColumns, k, cx, cz, sy - 1, 1);
                 bfsQEnqueue(cx, cz, sy - 1, 1);
@@ -739,7 +739,7 @@ public class TerrainState {
         if (effEast != 0) {
             ChunkColumn ecol = columnMap.get(packKey(cx + 1, cz));
             SectionEntry ese = (ecol != null) ? ecol.section(sy) : null;
-            if (ese != null && (effEast & ese.westFaceMask) != 0) {
+            if (ecol != null && passable(ese, sy) && (ese == null || (effEast & ese.westFaceMask) != 0)) {
                 long k = pack3DKey(cx + 1, cz, sy);
                 markReachable(buildingReachable, buildingColumns, k, cx + 1, cz, sy, 1);
                 bfsQEnqueue(cx + 1, cz, sy, 1);
@@ -751,7 +751,7 @@ public class TerrainState {
         if (effWest != 0) {
             ChunkColumn wcol = columnMap.get(packKey(cx - 1, cz));
             SectionEntry wse = (wcol != null) ? wcol.section(sy) : null;
-            if (wse != null && (effWest & wse.eastFaceMask) != 0) {
+            if (wcol != null && passable(wse, sy) && (wse == null || (effWest & wse.eastFaceMask) != 0)) {
                 long k = pack3DKey(cx - 1, cz, sy);
                 markReachable(buildingReachable, buildingColumns, k, cx - 1, cz, sy, 1);
                 bfsQEnqueue(cx - 1, cz, sy, 1);
@@ -763,7 +763,7 @@ public class TerrainState {
         if (effSouth != 0) {
             ChunkColumn scol = columnMap.get(packKey(cx, cz + 1));
             SectionEntry sse = (scol != null) ? scol.section(sy) : null;
-            if (sse != null && (effSouth & sse.northFaceMask) != 0) {
+            if (scol != null && passable(sse, sy) && (sse == null || (effSouth & sse.northFaceMask) != 0)) {
                 long k = pack3DKey(cx, cz + 1, sy);
                 markReachable(buildingReachable, buildingColumns, k, cx, cz + 1, sy, 1);
                 bfsQEnqueue(cx, cz + 1, sy, 1);
@@ -775,7 +775,7 @@ public class TerrainState {
         if (effNorth != 0) {
             ChunkColumn ncol = columnMap.get(packKey(cx, cz - 1));
             SectionEntry nse = (ncol != null) ? ncol.section(sy) : null;
-            if (nse != null && (effNorth & nse.southFaceMask) != 0) {
+            if (ncol != null && passable(nse, sy) && (nse == null || (effNorth & nse.southFaceMask) != 0)) {
                 long k = pack3DKey(cx, cz - 1, sy);
                 markReachable(buildingReachable, buildingColumns, k, cx, cz - 1, sy, 1);
                 bfsQEnqueue(cx, cz - 1, sy, 1);
