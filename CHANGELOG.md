@@ -11,6 +11,8 @@ also part of every mod file name.
 
 ## Unreleased
 
+## 0.4.0-pre.16 - 2026-12-24
+
 ### Added
 
 - Draw Cancelled Blocks, Debug settings: draws every block as Minecraft's
