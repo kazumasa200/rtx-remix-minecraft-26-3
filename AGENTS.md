@@ -1195,6 +1195,13 @@ diluting the sampler's candidate pool.
   pose, which would merge them into one part, the held-effect clock is summed
   in double precision, and the spin of the beacon's and the end gateway's beam
   wraps on a whole turn (`HeldItemSmoke`, `HeldItemFlame`, `BeaconBeamSpin`).
+- A destroyed texture is kept as a spare, and the next one of the same size,
+  format, purpose and flags overwrites it. The runtime keeps the image of a
+  destroyed texture that a material has used, so without this every resource
+  reload, change of dimension and new rain left another copy of its textures in
+  GPU memory until the game exits. DirectX normal maps are encoded to the runtime's octahedral
+  form in the mod, because the runtime refuses to overwrite a texture it
+  converted itself (`SpareTextures`, `RemixTexture`, `OctahedralNormals`).
 - Every position handed to Remix is in scene space: converted through
   `SceneSpace`, or a retained instance placed with `setWorldTranslation`, never
   a world double cast to float (`SceneSpaceBoundaryTest`).

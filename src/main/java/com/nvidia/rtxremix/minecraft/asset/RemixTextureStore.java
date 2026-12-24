@@ -15,7 +15,12 @@ public class RemixTextureStore extends RemixAssetStore<RemixTexture> {
 
     private static RemixTextureStore INSTANCE;
 
-    private RemixTextureStore(RemixAPI api) { super(api); }
+    private final SpareTextures spares;
+
+    private RemixTextureStore(RemixAPI api) {
+        super(api);
+        spares = SpareTextures.forApi(api);
+    }
 
     public static void init(RemixAPI api) { INSTANCE = new RemixTextureStore(api); }
 
@@ -25,6 +30,14 @@ public class RemixTextureStore extends RemixAssetStore<RemixTexture> {
         if (INSTANCE == null) return;
         INSTANCE.destroyAll();
         INSTANCE = null;
+    }
+
+    SpareTextures spares() { return spares; }
+
+    @Override
+    public void destroyAll() {
+        super.destroyAll();
+        spares.destroyAll();
     }
 
     @Override
