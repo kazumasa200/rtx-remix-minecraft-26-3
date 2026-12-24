@@ -1189,6 +1189,12 @@ diluting the sampler's candidate pool.
 - A retained instance is submitted where it is created or mutated, never once
   per frame, and every one in the scene again the frame the scene origin moves
   (`ChunkManager`, `RemixEntitySubmitter`, `LodTerrain`, `RemixInstanceStore`).
+- A retained part keeps its ordinal and its transform moves without jumps,
+  because the runtime takes motion vectors from each instance's previous
+  transform and frame generation follows them: held smoke slots never share a
+  pose, which would merge them into one part, the held-effect clock is summed
+  in double precision, and the spin of the beacon's and the end gateway's beam
+  wraps on a whole turn (`HeldItemSmoke`, `HeldItemFlame`, `BeaconBeamSpin`).
 - Every position handed to Remix is in scene space: converted through
   `SceneSpace`, or a retained instance placed with `setWorldTranslation`, never
   a world double cast to float (`SceneSpaceBoundaryTest`).

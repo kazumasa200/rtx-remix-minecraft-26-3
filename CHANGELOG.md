@@ -108,6 +108,10 @@ also part of every mod file name.
 - At night and in the End, the ground no longer turns half as dark once you
   are a few thousand blocks from spawn: the sky's soft light stays over you
   wherever you go
+- With DLSS Frame Generation on, a held torch no longer throws a ghost flame
+  between the hands, and a beacon's beam no longer tears for a frame every two
+  seconds. In a world older than a few hundred days, held flames and smoke move
+  smoothly instead of in steps (upstream #171)
 
 ## 0.4.0-pre.15 - 2026-12-18
 

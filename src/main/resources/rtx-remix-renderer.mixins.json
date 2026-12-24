@@ -9,6 +9,7 @@
     "client": [
         "AbstractTextureMixin",
         "BakedQuadMixin",
+        "BeaconRendererMixin",
         "BillboardParticleAccessor",
         "FeatureRenderDispatcherAccessor",
         "TextureManagerAccessor",
@@ -81,6 +82,7 @@
         "SpriteSourceListMixin",
         "StitcherMixin",
         "TextureManagerMixin",
+        "TheEndGatewayRendererMixin",
         "ThreadExecutorMixin",
         "TorchBlockAccessor",
         "UnfocusedFramerateMixin",
