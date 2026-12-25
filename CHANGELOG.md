@@ -11,6 +11,13 @@ also part of every mod file name.
 
 ## Unreleased
 
+### Changed
+
+- Sodium 0.9.3 and 0.9.4 are supported beside 0.9.2; the game refused to start
+  with them
+- Distant Horizons 3.5.0 is supported beside 3.4.1: zooming in no longer makes it
+  build detail it drops again a moment later
+
 ### Fixed
 
 - When the mod could not unpack its runtime and an earlier release's stayed,

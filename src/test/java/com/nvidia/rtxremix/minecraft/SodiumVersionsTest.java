@@ -18,13 +18,14 @@ class SodiumVersionsTest {
         var metadata = JsonParser.parseString(Files.readString(Path.of("src/main/resources/fabric.mod.json"))).getAsJsonObject();
         for (String mod : new String[] {"sodium"}) {
             assertFalse(metadata.getAsJsonObject("depends").has(mod));
-            String supported = "0.9.2";
-            for (String version : new String[] {supported, supported + "+26.3", supported + "-alpha", "99.0.0", "0.0.1"}) {
+            var supported = java.util.Set.of("0.9.2", "0.9.2+mc26.3", "0.9.3", "0.9.4", "0.9.4+mc26.3");
+            for (String version : java.util.stream.Stream.concat(supported.stream(),
+                    java.util.stream.Stream.of("0.9.2-alpha", "0.9.5", "99.0.0", "0.0.1")).toList()) {
                 boolean blocked = false;
                 for (var predicate : metadata.getAsJsonObject("breaks").getAsJsonArray(mod)) {
                     blocked |= VersionPredicate.parse(predicate.getAsString()).test(Version.parse(version));
                 }
-                assertEquals(!version.equals(supported) && !version.equals(supported + "+26.3"), blocked, mod + " " + version);
+                assertEquals(!supported.contains(version), blocked, mod + " " + version);
             }
         }
     }

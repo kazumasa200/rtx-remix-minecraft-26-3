@@ -74,13 +74,13 @@ packaged contents must agree with `NativeExtractor`. See
 for the staging inventory.
 
 Distant Horizons is an optional compile-only dependency (Modrinth Maven, never
-shipped), compiled against 3.4.1. From 3.4.0 its renderer is captured through its
+shipped), compiled against 3.5.0. From 3.4.0 its renderer is captured through its
 public render-definition API (`lod/dh/RemixRenderDefinition`, see LOD terrain below),
 which names nothing of its internals, so a later release with that API still loads.
 `DistantHorizonsMixinPlugin` tells the releases apart by version and applies the two
 hooks into its internals that the API has no switch for
 (`rtx-remix-renderer.distanthorizons.mixins.json`): the zoom hold (`CameraZoomMixin`)
-only on 3.4.1, since a mixin that no longer fits stops the game while it loads, and
+only on 3.4.1 and 3.5.0, since a mixin that no longer fits stops the game while it loads, and
 the hook that keeps Minecraft's cloud setting (`MinecraftClientWrapperMixin`) on every
 release, named by string with `require = 0`. A release before 3.4.0 whose public
 API has the major version this mod compiles against (`DhPublicApi.API_MAJOR`) gets
@@ -115,10 +115,11 @@ level with a ceiling builds nothing: no sky light reaches its air, and its reads
 waited minutes on Distant Horizons' generation. A stop interrupts the reads in
 flight for the same reason.
 
-Sodium 0.9.2 for 26.3 is compile-only and never bundled. Its conditional
+Sodium 0.9.4 for 26.3 is compile-only and never bundled, and 0.9.2 to 0.9.4 are
+supported: every member the mixins name is declared alike in all three. Its conditional
 `rtx-remix-renderer.sodium.mixins.json` adapts section jobs under
 `terrain/sodium/`; without Sodium the vanilla capture path remains active.
-Loader metadata restricts the tested API version. The animation eligibility
+Loader metadata restricts the tested API versions. The animation eligibility
 override and accessor are installed only by the optional Sodium configuration.
 
 ImmediatelyFast 1.17.1+26.3 is compile-only and never bundled. Its conditional

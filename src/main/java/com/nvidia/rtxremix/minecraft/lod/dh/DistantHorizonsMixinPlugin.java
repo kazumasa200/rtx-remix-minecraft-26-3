@@ -24,7 +24,7 @@ import java.util.Set;
  * ({@link RemixRenderDefinition}). Before it, LOD terrain is built from its public data
  * ({@code LodApiSections}). The zoom hold reaches into a class of its internals, which any release
  * may change, and a mixin that no longer fits stops the game while it loads, so it applies only to
- * the release this mod is compiled against. The hook that keeps Minecraft's cloud setting names its
+ * the releases it was tried on. The hook that keeps Minecraft's cloud setting names its
  * method by string and is allowed to miss, so it applies to every release.
  */
 public final class DistantHorizonsMixinPlugin implements IMixinConfigPlugin {
@@ -40,7 +40,7 @@ public final class DistantHorizonsMixinPlugin implements IMixinConfigPlugin {
     /** Whether the installed Distant Horizons predates render definitions, so it draws for itself. */
     public static final boolean UNTESTED;
 
-    /** Whether the installed Distant Horizons is the release the zoom hold was written against. */
+    /** Whether the installed Distant Horizons is a release the zoom hold was tried on. */
     static final boolean ZOOM_HOOK;
 
     static {
@@ -48,7 +48,7 @@ public final class DistantHorizonsMixinPlugin implements IMixinConfigPlugin {
                 .map(mod -> mod.getMetadata().getVersion()).orElse(null);
         RENDER_DEFINITIONS = version != null && hasRenderDefinitions(version);
         UNTESTED = version != null && !RENDER_DEFINITIONS;
-        ZOOM_HOOK = version != null && isCompiledRelease(version);
+        ZOOM_HOOK = version != null && takesZoomHook(version);
         if (UNTESTED) {
             LOGGER.warn("Distant Horizons {} predates render definitions; its renderer is not captured. Where its "
                     + "public API matches, LOD terrain is built from its public data instead, nearer and without "
@@ -69,13 +69,13 @@ public final class DistantHorizonsMixinPlugin implements IMixinConfigPlugin {
                     || semantic.getVersionComponent(0) == 3 && semantic.getVersionComponent(1) >= 4);
     }
 
-    /** The release this mod is compiled against, 3.4.1. Build metadata such as +26.3 does not count. */
-    static boolean isCompiledRelease(Version version) {
+    /** The releases the zoom hold was tried on, 3.4.1 and 3.5.0. Build metadata such as +26.3 does not count. */
+    static boolean takesZoomHook(Version version) {
         return version instanceof SemanticVersion semantic
                 && semantic.getVersionComponentCount() == 3
                 && semantic.getVersionComponent(0) == 3
-                && semantic.getVersionComponent(1) == 4
-                && semantic.getVersionComponent(2) == 1
+                && (semantic.getVersionComponent(1) == 4 && semantic.getVersionComponent(2) == 1
+                    || semantic.getVersionComponent(1) == 5 && semantic.getVersionComponent(2) == 0)
                 && semantic.getPrereleaseKey().isEmpty();
     }
 

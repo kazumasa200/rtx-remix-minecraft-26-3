@@ -81,7 +81,7 @@ Three areas have had less attention than the rest:
 - **Other mods.** It has had limited testing alongside other mods, and a
   renderer that takes over the scene the way this one does is likely to
   conflict with anything that changes rendering or the chunk pipeline.
-  Distant Horizons 3.4.1 is the one tested companion.
+  Distant Horizons 3.4.1 and 3.5.0 are the tested companions.
 - **A full playthrough.** Blocks, mobs, dimensions, and situations the showcase
   never reaches have had less care, and some will look wrong or run slowly.
 - **Other versions.** It targets Minecraft 26.3 only. For 1.21.1, use
@@ -128,7 +128,7 @@ launcher's JVM arguments and restart; see [Tuning](docs/TUNING.md#presentation).
 
 ## Sodium compatibility
 
-With Sodium 0.9.2 installed, terrain is captured for path tracing through
+With Sodium 0.9.2 to 0.9.4 installed, terrain is captured for path tracing through
 Sodium's optimized chunk builder. Sodium is optional and is not included;
 other Sodium versions prevent Minecraft from starting because their terrain
 capture APIs have not been validated.
