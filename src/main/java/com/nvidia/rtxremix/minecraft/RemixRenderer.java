@@ -555,7 +555,8 @@ public class RemixRenderer {
                 e.getMessage(), e.getErrorCode());
             releasePartialInitialization();
             throw e;
-        } catch (Exception e) {
+        } catch (Exception | LinkageError e) {
+            // A LinkageError is another release's bridge, left in place by a failed extraction.
             LOGGER.error("Failed to initialize RTX Remix", e);
             releasePartialInitialization();
             throw new RuntimeException("RTX Remix initialization failed", e);

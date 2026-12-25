@@ -11,6 +11,11 @@ also part of every mod file name.
 
 ## Unreleased
 
+### Fixed
+
+- When the mod could not unpack its runtime and an earlier release's stayed,
+  Minecraft crashed at startup; it now starts without RTX and the log says why
+
 ## 0.4.0-pre.16 - 2026-12-24
 
 ### Added
