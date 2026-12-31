@@ -13,6 +13,9 @@ also part of every mod file name.
 
 ### Changed
 
+- When the RTX Remix runtime cannot be loaded, the log gives the Windows error and
+  the version and place of the C++ runtime in use, which tells an old Java from a
+  missing file (#46)
 - Sodium 0.9.3 and 0.9.4 are supported beside 0.9.2; the game refused to start
   with them
 - Distant Horizons 3.5.0 is supported beside 3.4.1: zooming in no longer makes it

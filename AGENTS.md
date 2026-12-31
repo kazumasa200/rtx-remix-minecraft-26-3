@@ -1365,10 +1365,13 @@ change in the same pull request. The fork's own features reuse the existing
 batched `updateTextureFromMemory`, config-variable and config-layer entry points.
 The wrapper otherwise changes by taking upstream's changes to it (Java 8
 compatibility, the `remixCall` fault guard, crash dumps without the sign-in
-token, the water normal generator), so that those keep merging. The one addition
-of the fork's own is the `flags` argument of `createTextureFromMemory`, which
-carries a field the C API already had: without it no texture can be made without
-mips, and no runtime option does that for one texture.
+token, the water normal generator), so that those keep merging. The fork's own
+additions are two. The `flags` argument of `createTextureFromMemory` carries a
+field the C API already had: without it no texture can be made without mips, and
+no runtime option does that for one texture. `runtimeLoadFailure` says why the
+runtime's DLL did not load, the Windows error and the C++ runtime
+(`msvcp140.dll`) in use, which only the bridge can read at that moment: a Java
+with one older than 14.38 gives error 1114, a missing file 126 (#46).
 
 The wrapper's source of truth, in order, is:
 

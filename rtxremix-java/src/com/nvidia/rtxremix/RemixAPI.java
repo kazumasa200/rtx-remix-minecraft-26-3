@@ -67,7 +67,9 @@ public class RemixAPI {
         java.io.File dllFile = bindBridge(dllPath);
         int result = RemixBridge.initialize(dllFile.getAbsolutePath());
         if (result != ErrorCode.SUCCESS) {
-            throw new RemixException("Failed to initialize Remix library", result);
+            String cause = result == ErrorCode.LOAD_LIBRARY_FAILURE
+                    ? " (" + RemixBridge.runtimeLoadFailure() + ")" : "";
+            throw new RemixException("Failed to initialize Remix library" + cause, result);
         }
 
         RemixAPI api = new RemixAPI();

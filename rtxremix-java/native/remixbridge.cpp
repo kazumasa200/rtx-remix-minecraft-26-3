@@ -33,6 +33,7 @@
 //           reason: LWJGL does not expose that function
 #include <gl/GL.h>
 #pragma comment(lib, "opengl32.lib")
+#pragma comment(lib, "version.lib")
 
 #include "remix_c.h"
 #include "water_normals.h"
@@ -668,6 +669,30 @@ static std::wstring wideString(JNIEnv* env, jstring jText)
     return text;
 }
 
+// Why the runtime's DLL did not load, as one phrase for the log.
+static std::wstring g_loadFailure;
+
+// The C++ runtime the runtime's DLLs bind to. A Java carries its own copy beside javaw.exe,
+// which Windows finds before the system's, and an old one keeps the runtime from loading.
+static std::wstring cppRuntimeInUse()
+{
+    HMODULE crt = LoadLibraryW(L"msvcp140.dll");
+    if (!crt) return L"no msvcp140.dll";
+    wchar_t path[MAX_PATH] = L"";
+    GetModuleFileNameW(crt, path, MAX_PATH);
+    FreeLibrary(crt);
+
+    std::vector<BYTE> info(GetFileVersionInfoSizeW(path, nullptr));
+    VS_FIXEDFILEINFO* fixed = nullptr;
+    UINT length = 0;
+    if (info.empty() || !GetFileVersionInfoW(path, 0, (DWORD)info.size(), info.data())
+            || !VerQueryValueW(info.data(), L"\\", (void**)&fixed, &length)) {
+        return std::wstring(L"unknown, ") + path;
+    }
+    return std::to_wstring(HIWORD(fixed->dwFileVersionMS)) + L"." + std::to_wstring(LOWORD(fixed->dwFileVersionMS))
+        + L"." + std::to_wstring(HIWORD(fixed->dwFileVersionLS)) + L", " + path;
+}
+
 static jint initializeRuntime(const wchar_t* dllPath)
 {
     // Extract parent directory for SetDllDirectoryW
@@ -684,6 +709,8 @@ static jint initializeRuntime(const wchar_t* dllPath)
 
     g_remixDll = LoadLibraryW(dllPath);
     if (!g_remixDll) {
+        const DWORD error = GetLastError();
+        g_loadFailure = L"Windows error " + std::to_wstring(error) + L"; C++ runtime " + cppRuntimeInUse();
         return REMIXAPI_ERROR_CODE_LOAD_LIBRARY_FAILURE;
     }
 
@@ -820,6 +847,12 @@ Java_com_nvidia_rtxremix_RemixBridge_initialize(JNIEnv* env, jclass, jstring jDl
     env->ReleaseStringUTFChars(jDllPath, path);
 
     return initializeRuntime(wpath);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_nvidia_rtxremix_RemixBridge_runtimeLoadFailure(JNIEnv* env, jclass)
+{
+    return env->NewString((const jchar*)g_loadFailure.data(), (jsize)g_loadFailure.size());
 }
 
 // ─── process command line ────────────────────────────────────────────────

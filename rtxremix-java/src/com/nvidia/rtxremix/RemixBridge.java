@@ -45,6 +45,12 @@ public final class RemixBridge {
      */
     public static native int initialize(String dllPath);
 
+    /**
+     * After {@link #initialize} returned LOAD_LIBRARY_FAILURE: the Windows error, and the
+     * version and path of the C++ runtime (msvcp140.dll) this process binds to.
+     */
+    public static native String runtimeLoadFailure();
+
     // ─── process command line ────────────────────────────────────────────
 
     /** @return this process's command line as its PEB holds it, which crash dumps capture */
