@@ -11,6 +11,8 @@ also part of every mod file name.
 
 ## Unreleased
 
+## 0.4.0-pre.17 - 2027-01-01
+
 ### Changed
 
 - When the RTX Remix runtime cannot be loaded, the log gives the Windows error and
