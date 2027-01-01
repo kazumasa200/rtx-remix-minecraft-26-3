@@ -5,4 +5,9 @@
   <dependency name="remix-sdk-arm64" linkPath="../remix-runtime/arm64">
     <package name="rtx_remix_runtime" version="minecraft-rtx2-2555bbc3-arm64-release" />
   </dependency>
+  <!-- NVIDIA's fix for the win64 runtime above, whose rtxio.dll loads on Windows 11 only (#46). Drop it once a
+       runtime is built with this version or a later one (dxvk-remix c578b9ac). -->
+  <dependency name="remix-sdk-rtxio" linkPath="../remix-runtime/rtxio">
+    <package name="rtx-remix-rtxio" version="0.6.39757578" />
+  </dependency>
 </project>

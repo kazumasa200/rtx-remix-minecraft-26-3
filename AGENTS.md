@@ -1398,7 +1398,13 @@ even though the Gradle wrapper and native compiler entry points are batch script
 
 Runtime payloads live in `remix-runtime/{win64|arm64}/`, outside `build/` so
 Gradle `clean` cannot traverse Packman links into the shared package cache.
-The runtime textures' link, `remix-runtime/textures/`, sits beside them. Packman
+The runtime textures' link, `remix-runtime/textures/`, sits beside them, and so
+does `remix-runtime/rtxio/`, NVIDIA's `rtxio.dll` for Windows 10: the one in the
+pinned win64 runtime imports IoRing, which only Windows 11 has, and the whole
+runtime then failed to load with Windows error 127 (#46). `build.gradle` and
+`install.py` put the fixed DLL in its place wherever they stage that runtime, and
+leave a local runtime its own. Drop it when a runtime carries the fix, and compare
+the imports of a new runtime's DLLs with the Windows 10 SDK before moving to it. Packman
 makes these links as junctions or directory symlinks depending on the machine.
 Treat them as read-only, and keep every Packman link under
 `remix-runtime/`, which git has never tracked: a checkout of a commit that

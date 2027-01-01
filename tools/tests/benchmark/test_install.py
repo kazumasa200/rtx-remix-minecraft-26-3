@@ -46,10 +46,12 @@ def installation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, migration: Moc
         "packaging/rtx-remix/mods/minecraft-logic/weather/rain.conf": b"shipped rain",
         "remix-runtime/textures/overcast_thunderstorm_bc6u.dds": b"overcast texture",
         "remix-runtime/textures/water_normals_flipbook.dds": b"water normals",
+        "remix-runtime/rtxio/bin/x64/rtxio.dll": b"rtxio for Windows 10",
     }
     for arch in ("win64", "arm64"):
         files[f"remix-runtime/{arch}/d3d9.dll"] = f"{arch} runtime".encode()
         files[f"remix-runtime/{arch}/dxvk.conf"] = b"runtime config"
+        files[f"remix-runtime/{arch}/rtxio.dll"] = b"rtxio of the runtime"
         files[f"remix-runtime/{arch}/usd/plugins/plugin.dll"] = b"USD plugin"
         files[f"remix-runtime/{arch}/remixbridge.dll"] = b"old bundled bridge"
         files[f"build/native/{arch}/remixbridge.dll"] = f"{arch} bridge".encode()
@@ -96,6 +98,7 @@ def test_install_stages_complete_development_payload(installation, capsys, arch)
         "mods/another-mod.jar": b"another mod",
         "remix-sdk/d3d9.dll": f"{arch} runtime".encode(),
         "remix-sdk/dxvk.conf": b"runtime config",
+        "remix-sdk/rtxio.dll": b"rtxio for Windows 10" if arch == "win64" else b"rtxio of the runtime",
         "remix-sdk/usd/plugins/plugin.dll": b"USD plugin",
         "remix-sdk/remixbridge.dll": f"{arch} bridge".encode(),
         "rtx.conf": b"runtime defaults",
@@ -118,6 +121,14 @@ def test_install_stages_complete_development_payload(installation, capsys, arch)
     assert f"[{arch}]" in output
     assert f"Installed to {game}" in output
     assert not (game / "resourcepacks/rtx-remix-labpbr/pack.mcmeta").exists()
+
+
+def test_install_keeps_a_local_runtimes_own_rtxio(installation):
+    project, game = installation
+    write_file(project / "remix-runtime/win64/.local-sdk-source", b"source: somewhere")
+
+    assert run_install(game, "--arch", "win64") == 0
+    assert (game / "remix-sdk/rtxio.dll").read_bytes() == b"rtxio of the runtime"
 
 
 def test_install_invokes_resource_pack_migration(installation, migration):

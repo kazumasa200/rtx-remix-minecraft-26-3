@@ -11,6 +11,12 @@ also part of every mod file name.
 
 ## Unreleased
 
+### Fixed
+
+- RTX starts on Windows 10 again. The runtime in 0.4.0-pre.16 and 0.4.0-pre.17
+  came with an `rtxio.dll` that loads on Windows 11 only; NVIDIA's fixed version
+  of that file now ships in its place (#46)
+
 ## 0.4.0-pre.17 - 2027-01-01
 
 ### Changed

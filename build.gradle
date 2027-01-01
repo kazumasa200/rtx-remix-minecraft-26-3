@@ -272,9 +272,10 @@ def runtimeFetchServices = objects.newInstance(RuntimeFetchServices)
 def runtimeManifest = file('packman/remix-sdk.packman.xml')
 def packmanDirectory = file('packman')
 def runtimeFetchDirectory = layout.projectDirectory.asFile
-def fetchRuntimeSdkTasks = ['win64', 'arm64'].collectEntries { arch ->
+// 'rtxio' is no architecture: it is the one DLL that replaces the win64 runtime's own.
+def fetchRuntimeSdkTasks = ['win64', 'arm64', 'rtxio'].collectEntries { arch ->
     def targetDir = file("remix-runtime/${arch}")
-    def fetchTask = tasks.register(arch == 'win64' ? 'fetchRuntimeSdkWin64' : 'fetchRuntimeSdkArm64') {
+    def fetchTask = tasks.register("fetchRuntimeSdk${arch.capitalize()}") {
         description = "Fetches the pinned ${arch} runtime when it is not staged"
         group = 'build'
         onlyIf {
@@ -308,12 +309,18 @@ def fetchRuntimeSdkTasks = ['win64', 'arm64'].collectEntries { arch ->
     [(arch): fetchTask]
 }
 
+// The pinned win64 runtime's rtxio.dll needs Windows 11; a local runtime keeps its own.
+def rtxioDir = 'remix-runtime/rtxio/bin/x64'
+def replacesRtxio = !file('remix-runtime/win64/.local-sdk-source').exists()
+
 // Dev run/ keeps full SDK contents including PDBs so debugger sessions against
 // a locally-built (possibly debug-flavor) dxvk can resolve symbols. packageJar
 // still strips SDK PDBs for distribution. Bridge copies inside the SDK directory
 // stay excluded so the freshly-built build/native/{arch} copy wins.
 def syncRuntimeSdkTask = tasks.register('syncRuntimeSdk', Sync) {
     dependsOn fetchRuntimeSdkTasks[runtimeArch]
+    def swapRtxio = runtimeArch == 'win64' && replacesRtxio
+    if (swapRtxio) dependsOn fetchRuntimeSdkTasks['rtxio']
     dependsOn runtimeArch == "arm64" ? 'compileNativeArm64' : 'compileNativeWin64'
     doFirst {
         // Sync treats a missing `from` dir as empty and would silently strip
@@ -327,7 +334,9 @@ def syncRuntimeSdkTask = tasks.register('syncRuntimeSdk', Sync) {
     }
     from(runtimeSdkDir) {
         exclude 'remixbridge.dll', 'remixbridge.pdb'
+        if (swapRtxio) exclude 'rtxio.dll'
     }
+    if (swapRtxio) from(rtxioDir) { include 'rtxio.dll' }
     from(runtimeBridgeDir) {
         include 'remixbridge.dll', 'remixbridge.pdb'
     }
@@ -513,6 +522,7 @@ def packageJarTask = tasks.register('packageJar', Zip) {
     group = 'build'
     dependsOn modJarTask
     dependsOn buildArches.collect { fetchRuntimeSdkTasks[it] }
+    if (buildArches.contains('win64') && replacesRtxio) dependsOn fetchRuntimeSdkTasks['rtxio']
     if (buildArches.contains('win64')) dependsOn 'compileNativeWin64'
     if (buildArches.contains('arm64')) dependsOn 'compileNativeArm64'
 
@@ -539,6 +549,13 @@ def packageJarTask = tasks.register('packageJar', Zip) {
             into("native/remix-sdk-win64")
             exclude sdkExclusions
             exclude 'remixbridge.dll', 'remixbridge.pdb'
+            if (replacesRtxio) exclude 'rtxio.dll'
+        }
+        if (replacesRtxio) {
+            from(rtxioDir) {
+                into("native/remix-sdk-win64")
+                include 'rtxio.dll'
+            }
         }
         from("build/native/win64") {
             into("native/remix-sdk-win64")
@@ -599,6 +616,7 @@ def verifyPackageJarTask = tasks.register('verifyPackageJar') {
                 required.add("native/remix-sdk-${arch}/d3d9.dll")
                 required.add("native/remix-sdk-${arch}/remixbridge.dll")
                 required.add("native/remix-sdk-${arch}/remixbridge.pdb")
+                if (arch == 'win64') required.add("native/remix-sdk-win64/rtxio.dll")
             }
             runtimeTextureFiles.each { name ->
                 required.add("native/textures/${name}")
@@ -614,6 +632,11 @@ def verifyPackageJarTask = tasks.register('verifyPackageJar') {
             if (!missing.isEmpty()) {
                 throw new GradleException(
                     "Distributable JAR ${archive} is missing required entries: ${missing.join(', ')}")
+            }
+
+            if (buildArches.contains('win64') && replacesRtxio &&
+                    zip.getInputStream(zip.getEntry('native/remix-sdk-win64/rtxio.dll')).bytes != file("${rtxioDir}/rtxio.dll").bytes) {
+                throw new GradleException("Distributable JAR carries the runtime's own rtxio.dll, which does not load on Windows 10")
             }
 
             def entryNames = zip.entries().collect { it.name }

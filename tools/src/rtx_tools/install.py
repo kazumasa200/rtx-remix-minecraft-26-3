@@ -42,6 +42,10 @@ def _stage_runtime(source: Path, bridge: Path, destination: Path, arch: str) -> 
         shutil.copytree(source, destination)
         marker.write_text(marker_value + "\n", encoding="utf-8")
     shutil.copy2(bridge, destination / "remixbridge.dll")
+    # As build.gradle packages it: the pinned win64 runtime's own rtxio.dll needs Windows 11.
+    rtxio = source.parent / "rtxio/bin/x64/rtxio.dll"
+    if arch == "win64" and rtxio.is_file() and not (source / ".local-sdk-source").exists():
+        shutil.copy2(rtxio, destination / "rtxio.dll")
 
 
 def install_development_build(project_dir: Path, *, game_dir: Path | None = None, arch: str | None = None) -> int:
