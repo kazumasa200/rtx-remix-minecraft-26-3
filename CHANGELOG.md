@@ -11,6 +11,8 @@ also part of every mod file name.
 
 ## Unreleased
 
+## 0.4.0-pre.18-mc26.4.1 - 2027-01-01
+
 ### Changed
 
 - This build is for Minecraft 26.4.1. It needs Fabric Loader 0.20.1 or later and
