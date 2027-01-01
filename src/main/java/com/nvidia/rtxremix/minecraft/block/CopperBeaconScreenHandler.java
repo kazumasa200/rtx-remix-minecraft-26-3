@@ -76,7 +76,7 @@ public final class CopperBeaconScreenHandler extends AbstractContainerMenu {
         this.pos = pos.immutable();
         this.dyeInventory = beacon != null ? beacon : new SimpleContainer(1);
 
-        addSlot(new Slot(dyeInventory, DYE_SLOT, DYE_SLOT_X, DYE_SLOT_Y) {
+        addSlot(new Slot(dyeInventory, DYE_SLOT, DYE_SLOT_X, DYE_SLOT_Y, Slot.Section.INPUT) {
             @Override
             public boolean mayPlace(ItemStack stack) {
                 return stack.getItem() instanceof DyeItem;
@@ -94,7 +94,8 @@ public final class CopperBeaconScreenHandler extends AbstractContainerMenu {
                         playerInventory,
                         column + row * 9 + 9,
                         PLAYER_INVENTORY_X + column * 18,
-                        PLAYER_INVENTORY_Y + row * 18));
+                        PLAYER_INVENTORY_Y + row * 18,
+                        Slot.Section.INVENTORY));
             }
         }
         for (int column = 0; column < 9; column++) {
@@ -102,7 +103,8 @@ public final class CopperBeaconScreenHandler extends AbstractContainerMenu {
                     playerInventory,
                     column,
                     PLAYER_INVENTORY_X + column * 18,
-                    PLAYER_INVENTORY_Y + 58));
+                    PLAYER_INVENTORY_Y + 58,
+                    Slot.Section.HOTBAR));
         }
     }
 

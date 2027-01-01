@@ -275,7 +275,7 @@ must rebuild those bindings. `RtxSettingsFactory` defines controls,
 
 `RtxSetting.deferSliderApply()` makes
 `RtxOptionFactory.sliderApplyPolicy` return `applyValueImmediately() == false`.
-In Minecraft 26.3, `OptionInstance.OptionInstanceSliderButton` then rearms
+In Minecraft 26.4.1, `OptionInstance.OptionInstanceSliderButton` then rearms
 `delayedApplyAt = now + 600 ms` on each drag step and applies the pending value
 from `extractWidgetRenderState` after that pause. Its `onRelease` does not
 apply it. The category's `close()` also calls

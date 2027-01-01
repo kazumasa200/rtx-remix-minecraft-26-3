@@ -8,13 +8,15 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.renderpearl.api.pipeline.BlendFunction;
 import com.mojang.renderpearl.api.pipeline.ColorTargetState;
 import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
 import java.util.Collections;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.WeakHashMap;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.RenderPipelines;
+import net.minecraft.client.renderer.pipeline.variant.EntityRenderPipelineVariant;
+import net.minecraft.client.renderer.pipeline.variant.TextRenderPipelineVariant;
 import net.minecraft.client.renderer.blockentity.AbstractEndPortalRenderer;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.rendertype.RenderType;
@@ -90,6 +92,30 @@ final class RenderLayerUtils {
     static final Identifier UNTEXTURED_LAYER_ID =
             Identifier.fromNamespaceAndPath("rtxremix", "untextured_entity_layer");
 
+    // Vanilla builds a pipeline from its parameters and keeps one instance for each, so these are the
+    // very instances its render types hold. The null stage is the pass without order-independent
+    // transparency.
+    private static final RenderPipeline EYES = entity(EntityRenderPipelineVariant.EYES);
+    private static final RenderPipeline ENTITY_TRANSLUCENT_EMISSIVE =
+            entity(EntityRenderPipelineVariant.TRANSLUCENT_EMISSIVE);
+    private static final RenderPipeline ENTITY_SOLID = entity(EntityRenderPipelineVariant.SOLID);
+    private static final RenderPipeline ENTITY_SOLID_GLINT = entity(EntityRenderPipelineVariant.SOLID_GLINT);
+    private static final RenderPipeline LIGHTNING = RenderPipelines.additiveVisualEffect(
+            new RenderPipelines.AdditiveVisualEffectParameters(PrimitiveTopology.QUADS, null));
+    private static final RenderPipeline BEACON_BEAM_OPAQUE =
+            RenderPipelines.beaconBeam(new RenderPipelines.BeaconBeamParameters(false, null));
+    private static final RenderPipeline BEACON_BEAM_TRANSLUCENT =
+            RenderPipelines.beaconBeam(new RenderPipelines.BeaconBeamParameters(true, null));
+    private static final RenderPipeline CRUMBLING = RenderPipelines.crumbling(null);
+
+    private static RenderPipeline entity(EntityRenderPipelineVariant variant) {
+        return RenderPipelines.entity(new RenderPipelines.EntityParameters(variant, null));
+    }
+
+    private static RenderPipeline text(TextRenderPipelineVariant variant) {
+        return RenderPipelines.text(new RenderPipelines.TextParameters(variant, null));
+    }
+
     private RenderLayerUtils() {}
 
     /**
@@ -122,7 +148,7 @@ final class RenderLayerUtils {
     }
 
     private static Optional<Identifier> capturableTextureUncached(RenderType layer) {
-        if (layer.pipeline().getDepthStencilState() == null) {
+        if (layer.nonOitPipeline.getDepthStencilState() == null) {
             return Optional.empty();
         }
         return extractTexture(layer);
@@ -165,7 +191,7 @@ final class RenderLayerUtils {
         // capturableTexture declined must not re-enter capture through here.
         return extractTexture(layer).isEmpty()
                 && (topology(layer).filter(t -> t == Topology.TRIANGLE_STRIP).isPresent()
-                        || layer.pipeline() == RenderPipelines.LIGHTNING)
+                        || layer.nonOitPipeline == LIGHTNING)
                 && layer.format().contains(DefaultVertexFormat.COLOR_SEMANTIC_NAME);
     }
 
@@ -184,9 +210,9 @@ final class RenderLayerUtils {
     }
 
     private static boolean isStreamedPerFrameUncached(RenderType layer) {
-        RenderPipeline pipeline = layer.pipeline();
-        boolean beaconBeamProgram = pipeline == RenderPipelines.BEACON_BEAM_OPAQUE
-                || pipeline == RenderPipelines.BEACON_BEAM_TRANSLUCENT;
+        RenderPipeline pipeline = layer.nonOitPipeline;
+        boolean beaconBeamProgram = pipeline == BEACON_BEAM_OPAQUE
+                || pipeline == BEACON_BEAM_TRANSLUCENT;
         // The End portal's stars drift with the day too (EndPortalFaces).
         boolean endPortalStars = extractTexture(layer)
                 .filter(AbstractEndPortalRenderer.END_PORTAL_LOCATION::equals).isPresent();
@@ -214,27 +240,26 @@ final class RenderLayerUtils {
      * gets no light of its own: strong cylinder lights shimmer in unrelated places.
      */
     static SurfaceMode surfaceMode(RenderType layer) {
-        RenderPipeline pipeline = layer.pipeline();
+        RenderPipeline pipeline = layer.nonOitPipeline;
         return classifySurfaceMode(
-                pipeline == RenderPipelines.EYES
-                        || pipeline == RenderPipelines.ENTITY_TRANSLUCENT_EMISSIVE
-                        || pipeline == RenderPipelines.LIGHTNING,
-                pipeline == RenderPipelines.BEACON_BEAM_OPAQUE
-                        || pipeline == RenderPipelines.BEACON_BEAM_TRANSLUCENT,
+                pipeline == EYES
+                        || pipeline == ENTITY_TRANSLUCENT_EMISSIVE
+                        || pipeline == LIGHTNING,
+                pipeline == BEACON_BEAM_OPAQUE
+                        || pipeline == BEACON_BEAM_TRANSLUCENT,
                 usesBlend(pipeline, BlendFunction.ADDITIVE),
                 usesBlend(pipeline, BlendFunction.TRANSLUCENT)
-                        || pipeline == RenderPipelines.CRUMBLING,
-                pipeline == RenderPipelines.ENTITY_SOLID
-                        || pipeline == RenderPipelines.ENTITY_SOLID_Z_OFFSET_FORWARD,
+                        || pipeline == CRUMBLING,
+                pipeline == ENTITY_SOLID || pipeline == ENTITY_SOLID_GLINT,
                 TEXT_PIPELINES.contains(pipeline));
     }
 
     /** The world text programs, colour and greyscale, with and without polygon offset. */
     private static final Set<RenderPipeline> TEXT_PIPELINES = Set.of(
-            RenderPipelines.TEXT,
-            RenderPipelines.TEXT_GRAYSCALE,
-            RenderPipelines.TEXT_POLYGON_OFFSET,
-            RenderPipelines.TEXT_GRAYSCALE_POLYGON_OFFSET);
+            text(TextRenderPipelineVariant.WORLD),
+            text(TextRenderPipelineVariant.WORLD_GRAYSCALE),
+            text(TextRenderPipelineVariant.WORLD_POLYGON_OFFSET),
+            text(TextRenderPipelineVariant.WORLD_GRAYSCALE_POLYGON_OFFSET));
 
     private static boolean usesBlend(RenderPipeline pipeline, BlendFunction blend) {
         for (ColorTargetState target : pipeline.getColorTargetStates()) {

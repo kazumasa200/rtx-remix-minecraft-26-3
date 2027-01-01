@@ -4,14 +4,12 @@
  */
 package com.nvidia.rtxremix.minecraft.mixin;
 
-import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.frontend.FrontendCommandEncoder;
 import com.nvidia.rtxremix.minecraft.texture.GlyphPageMirror;
 import com.nvidia.rtxremix.minecraft.texture.GpuTextureReadback;
 import java.nio.ByteBuffer;
-import org.lwjgl.system.MemoryUtil;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -20,34 +18,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /**
  * Copies a glyph upload into its page mirror where its pixels meet the GPU.
  *
- * <p>Every glyph reaches its page through one of three command-encoder writes: a whole
- * {@link NativeImage} for TrueType and built-in glyphs, a packed buffer for Unihex, and a
- * staging-buffer copy for bitmap fonts. Only a write inside a glyph upload scope
+ * <p>Every glyph reaches its page through one of two command-encoder writes: a packed
+ * buffer for TrueType, built-in and Unihex glyphs, and a staging-buffer copy for bitmap fonts. Only a write inside a glyph upload scope
  * ({@code GlyphAtlasTextureMixin}) is mirrored, so every other texture write in the game
  * costs one static read.
  */
 @Mixin(FrontendCommandEncoder.class)
 public abstract class CommandEncoderGlyphMirrorMixin {
-
-    @Inject(method = "writeToTexture(Lcom/mojang/renderpearl/api/textures/GpuTexture;Lcom/mojang/blaze3d/platform/NativeImage;IIII)V",
-            at = @At("HEAD"))
-    private void rtxremix$mirrorImageGlyph(GpuTexture destination, NativeImage source, int mipLevel,
-                                           int depthOrLayer, int destX, int destY, CallbackInfo ci) {
-        GpuTextureReadback.written(destination);
-        GlyphPageMirror page = GlyphPageMirror.uploadTarget();
-        if (page == null || mipLevel != 0) {
-            return;
-        }
-        int width = source.getWidth();
-        int height = source.getHeight();
-        if (width <= 0 || height <= 0) {
-            return;
-        }
-        int channels = source.format().components();
-        int rowPitch = width * channels;
-        page.blit(destX, destY, width, height, channels,
-                MemoryUtil.memByteBuffer(source.getPointer(), height * rowPitch), rowPitch);
-    }
 
     @Inject(method = "writeToTexture(Lcom/mojang/renderpearl/api/textures/GpuTexture;Ljava/nio/ByteBuffer;IIIIII)V",
             at = @At("HEAD"))

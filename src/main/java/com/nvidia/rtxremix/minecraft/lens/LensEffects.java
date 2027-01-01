@@ -4,6 +4,7 @@
  */
 package com.nvidia.rtxremix.minecraft.lens;
 
+import com.nvidia.rtxremix.minecraft.gl.GlState;
 import com.nvidia.rtxremix.minecraft.gl.GlTextures;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
@@ -26,6 +27,7 @@ import com.nvidia.rtxremix.minecraft.sky.LightningFlash;
 import com.nvidia.rtxremix.minecraft.sky.SkyLook;
 import com.nvidia.rtxremix.minecraft.sky.SkyRenderer;
 import com.nvidia.rtxremix.minecraft.sky.SkyTimeJump;
+import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.EXTTextureFilterAnisotropic;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL45C;
@@ -2794,7 +2796,7 @@ public final class LensEffects {
                              double x, double y, double z, boolean warped,
                              float fovYDegrees, float aspect, float farPlane, float[] sunDirection) {
         this.aspect = aspect;
-        submerged = camera.getFluidInCamera() == FogType.WATER;
+        submerged = camera.getFogType() == FogType.WATER;
         this.farPlane = farPlane;
         this.warped = warped;
         rain = level == null ? 0.0f : level.getRainLevel(1.0f);
@@ -2994,25 +2996,25 @@ public final class LensEffects {
 
         int previousProgram = GL45C.glGetInteger(GL45C.GL_CURRENT_PROGRAM);
         int previousVertexArray = GL45C.glGetInteger(GL45C.GL_VERTEX_ARRAY_BINDING);
-        int previousDrawFramebuffer = GlStateManager.getFrameBuffer(GL45C.GL_DRAW_FRAMEBUFFER);
+        int previousDrawFramebuffer = GlState.manager().getFrameBuffer(GL45C.GL_DRAW_FRAMEBUFFER);
         try (MemoryStack stack = MemoryStack.stackPush()) {
             IntBuffer viewport = stack.mallocInt(4);
             GL45C.glGetIntegerv(GL45C.GL_VIEWPORT, viewport);
             viewport.get(previousViewport);
         }
         for (int unit = 0; unit < UNIT_COUNT; unit++) {
-            GlStateManager._activeTexture(GL45C.GL_TEXTURE0 + unit);
+            GlState.manager()._activeTexture(GL45C.GL_TEXTURE0 + unit);
             previousSamplers[unit] = GL45C.glGetInteger(GL45C.GL_SAMPLER_BINDING);
         }
 
         try {
-            GlStateManager._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, framebuffer);
-            GlStateManager._disableDepthTest();
-            GlStateManager._depthMask(false);
-            GlStateManager._disableCull();
-            GlStateManager._disableScissorTest();
-            GlStateManager._colorMask(0xF);
-            GlStateManager._disableBlend(0);
+            GlState.manager()._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, framebuffer);
+            GlState.manager()._disableDepthTest();
+            GlState.manager()._depthMask(false);
+            GlState.manager()._disableCull();
+            GlState.manager()._disableScissorTest();
+            GlState.manager()._colorMask(0xF);
+            GlState.manager()._disableBlend(0);
             GL45C.glBindVertexArray(vertexArray);
             bindTexture(UNIT_SCENE, sceneColorTexture, sceneSampler);
             int lampCount = projectSources();
@@ -3024,7 +3026,7 @@ public final class LensEffects {
             boolean lamps = night > 0.0f && (haze > 0.0f || overClouds);
             if (flare > 0.0f || lamps) {
                 GL45C.glNamedFramebufferTexture(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, brightTexture, 0);
-                GlStateManager._viewport(0, 0, brightWidth, brightHeight);
+                GL11.glViewport(0, 0, brightWidth, brightHeight);
                 brightProgram.use();
                 brightProgram.set("ViewportSize", brightWidth, brightHeight);
                 GL45C.glDrawArrays(GL45C.GL_TRIANGLES, 0, 3);
@@ -3033,7 +3035,7 @@ public final class LensEffects {
 
             if (lamps) {
                 GL45C.glNamedFramebufferTexture(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, lampTexture, 0);
-                GlStateManager._viewport(0, 0, LAMP_COLUMNS, LAMP_ROWS);
+                GL11.glViewport(0, 0, LAMP_COLUMNS, LAMP_ROWS);
                 bindTexture(UNIT_BRIGHT, brightTexture, brightSampler);
                 lampsProgram.use();
                 lampsProgram.set("ViewportSize", LAMP_COLUMNS, LAMP_ROWS);
@@ -3051,7 +3053,7 @@ public final class LensEffects {
                 ensureGlintTextures(Math.max(1, screenWidth / 4), Math.max(1, screenHeight / 4));
                 bindTexture(UNIT_DEPTH, depthTexture, depthSampler);
                 GL45C.glNamedFramebufferTexture(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, glintTexture, 0);
-                GlStateManager._viewport(0, 0, glintWidth, glintHeight);
+                GL11.glViewport(0, 0, glintWidth, glintHeight);
                 glintProgram.use();
                 glintProgram.set("ViewportSize", glintWidth, glintHeight);
                 setView(glintProgram);
@@ -3067,8 +3069,8 @@ public final class LensEffects {
             }
 
             if (haze > 0.0f || overClouds) {
-                GlStateManager._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, sampleFramebuffer);
-                GlStateManager._viewport(0, 0, SAMPLE_COLUMNS, SAMPLE_ROWS);
+                GlState.manager()._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, sampleFramebuffer);
+                GL11.glViewport(0, 0, SAMPLE_COLUMNS, SAMPLE_ROWS);
                 bindTexture(UNIT_DEPTH, depthTexture, depthSampler);
                 if (overClouds) {
                     bindTexture(UNIT_PANORAMA, CloudField.panoramaTexture(), panoramaSampler);
@@ -3084,11 +3086,11 @@ public final class LensEffects {
                 samplesProgram.setSources(sources, lampCount);
                 setSkyLight(samplesProgram);
                 GL45C.glDrawArrays(GL45C.GL_TRIANGLES, 0, 3);
-                GlStateManager._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, framebuffer);
+                GlState.manager()._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, framebuffer);
             }
             if (haze > 0.0f) {
                 int next = 1 - skyBandsCurrent;
-                GlStateManager._viewport(0, 0, SKY_BANDS, 1);
+                GL11.glViewport(0, 0, SKY_BANDS, 1);
                 GL45C.glNamedFramebufferTexture(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, skyBands[next], 0);
                 bindTexture(UNIT_SKY_BANDS, skyBands[skyBandsCurrent], depthSampler);
                 bindTexture(UNIT_SAMPLES, sampleScene, depthSampler);
@@ -3098,7 +3100,7 @@ public final class LensEffects {
                 skyBandsCurrent = next;
 
                 bindTexture(UNIT_DEPTH, depthTexture, depthSampler);
-                GlStateManager._viewport(0, 0, HORIZON_BINS, 1);
+                GL11.glViewport(0, 0, HORIZON_BINS, 1);
                 GL45C.glNamedFramebufferTexture(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, horizonRaw, 0);
                 bindTexture(UNIT_SKY_BANDS, skyBands[skyBandsCurrent], depthSampler);
                 horizonProgram.use();
@@ -3123,12 +3125,12 @@ public final class LensEffects {
             }
 
             if (overClouds) {
-                GlStateManager._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, cloudFramebuffer);
-                GlStateManager._viewport(0, 0, cloudWidth, cloudHeight);
+                GlState.manager()._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, cloudFramebuffer);
+                GL11.glViewport(0, 0, cloudWidth, cloudHeight);
                 bindTexture(UNIT_DEPTH, depthTexture, depthSampler);
                 bindTexture(UNIT_CIRRUS, CloudField.cirrusTexture(), sceneSampler);
                 // The backend tracks no 3D bindings, so this one is taken back below.
-                GlStateManager._activeTexture(GL45C.GL_TEXTURE0 + UNIT_NOISE);
+                GlState.manager()._activeTexture(GL45C.GL_TEXTURE0 + UNIT_NOISE);
                 GL45C.glBindTexture(GL45C.GL_TEXTURE_3D, CloudField.noiseTexture());
                 GL45C.glBindSampler(UNIT_NOISE, 0);
                 cloudMarchProgram.use();
@@ -3138,10 +3140,10 @@ public final class LensEffects {
                 setCloudField(cloudMarchProgram);
                 GL45C.glDrawArrays(GL45C.GL_TRIANGLES, 0, 3);
                 foldIntoHistory();
-                GlStateManager._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, framebuffer);
+                GlState.manager()._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, framebuffer);
 
                 int next = 1 - calibrationCurrent;
-                GlStateManager._viewport(0, 0, CALIBRATION_BINS, 3);
+                GL11.glViewport(0, 0, CALIBRATION_BINS, 3);
                 GL45C.glNamedFramebufferTexture(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, calibration[next], 0);
                 bindTexture(UNIT_CALIBRATION_ROWS, calibration[calibrationCurrent], depthSampler);
                 bindTexture(UNIT_CALIBRATION, resolvedCalibration, sceneSampler);
@@ -3167,8 +3169,8 @@ public final class LensEffects {
                 GL45C.glDrawArrays(GL45C.GL_TRIANGLES, 0, 3);
 
                 ensureGlowTexture(Math.max(1, screenWidth / 4), Math.max(1, screenHeight / 4));
-                GlStateManager._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, glowFramebuffer);
-                GlStateManager._viewport(0, 0, glowWidth, glowHeight);
+                GlState.manager()._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, glowFramebuffer);
+                GL11.glViewport(0, 0, glowWidth, glowHeight);
                 bindTexture(UNIT_DEPTH, depthTexture, depthSampler);
                 bindTexture(UNIT_PANORAMA, CloudField.panoramaTexture(), panoramaSampler);
                 bindTexture(UNIT_ATMOSPHERE, CloudField.skyTexture(), atmosphereSampler);
@@ -3183,7 +3185,7 @@ public final class LensEffects {
                 setSkyLight(glowProgram);
                 GL45C.glDrawArrays(GL45C.GL_TRIANGLES, 0, 3);
                 GL45C.glGenerateTextureMipmap(glowTexture);
-                GlStateManager._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, framebuffer);
+                GlState.manager()._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, framebuffer);
             }
 
             GL45C.glBindTextureUnit(UNIT_WATER_COLUMNS, waterColumns.texture());
@@ -3210,7 +3212,7 @@ public final class LensEffects {
             // Attached every frame: a resize recreates the target, and GL may hand a deleted
             // texture's name to its replacement.
             GL45C.glNamedFramebufferTexture(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, targetColor.glId(), 0);
-            GlStateManager._viewport(0, 0, mainTarget.width, mainTarget.height);
+            GL11.glViewport(0, 0, mainTarget.width, mainTarget.height);
             bindTexture(UNIT_DEPTH, depthTexture, depthSampler);
             bindTexture(UNIT_BRIGHT, brightTexture, brightSampler);
             GL45C.glBindTextureUnit(UNIT_GLOW, overClouds ? glowTexture : 0);
@@ -3267,14 +3269,14 @@ public final class LensEffects {
             if (glints) {
                 bindTexture(UNIT_BRIGHT, glintTexture, brightSampler);
                 bindTexture(UNIT_HORIZON, streakTexture, sceneSampler);
-                GlStateManager._enableBlend(0);
-                GlStateManager._blendFuncSeparate(GL45C.GL_ONE, GL45C.GL_ONE, GL45C.GL_ZERO, GL45C.GL_ONE);
-                GlStateManager._blendEquationSeparate(GL45C.GL_FUNC_ADD, GL45C.GL_FUNC_ADD);
+                GlState.manager()._enableBlend(0);
+                GlState.manager()._blendFuncSeparate(GL45C.GL_ONE, GL45C.GL_ONE, GL45C.GL_ZERO, GL45C.GL_ONE);
+                GlState.manager()._blendEquationSeparate(GL45C.GL_FUNC_ADD, GL45C.GL_FUNC_ADD);
                 glintBlendProgram.use();
                 glintBlendProgram.set("ViewportSize", mainTarget.width, mainTarget.height);
                 glintBlendProgram.set("Strength", flare);
                 GL45C.glDrawArrays(GL45C.GL_TRIANGLES, 0, 3);
-                GlStateManager._disableBlend(0);
+                GlState.manager()._disableBlend(0);
             }
         } finally {
             GL45C.glBindTextureUnit(UNIT_WATER_COLUMNS, 0);
@@ -3286,15 +3288,15 @@ public final class LensEffects {
             GL45C.glBindTextureUnit(UNIT_LAMPS, 0);
             GL45C.glBindSampler(UNIT_LAMPS, 0);
             GL45C.glBindSampler(UNIT_GLOW, 0);
-            GlStateManager._activeTexture(GL45C.GL_TEXTURE0 + UNIT_NOISE);
+            GlState.manager()._activeTexture(GL45C.GL_TEXTURE0 + UNIT_NOISE);
             GL45C.glBindTexture(GL45C.GL_TEXTURE_3D, 0);
             for (int unit = 0; unit < UNIT_COUNT; unit++) {
                 GL45C.glBindSampler(unit, previousSamplers[unit]);
             }
             GL45C.glBindVertexArray(previousVertexArray);
             GL45C.glUseProgram(previousProgram);
-            GlStateManager._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
-            GlStateManager._viewport(
+            GlState.manager()._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
+            GL11.glViewport(
                     previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]);
         }
     }
@@ -3313,7 +3315,7 @@ public final class LensEffects {
         int next = 1 - historyCurrent;
         GL45C.glNamedFramebufferTexture(temporalFramebuffer, GL45C.GL_COLOR_ATTACHMENT0, cloudHistory[next], 0);
         GL45C.glNamedFramebufferTexture(temporalFramebuffer, GL45C.GL_COLOR_ATTACHMENT1, historyDistance[next], 0);
-        GlStateManager._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, temporalFramebuffer);
+        GlState.manager()._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, temporalFramebuffer);
         bindTexture(UNIT_CLOUDS, cloudTexture, depthSampler);
         bindTexture(UNIT_CLOUD_DISTANCE, cloudDistanceTexture, depthSampler);
         bindTexture(UNIT_HISTORY, cloudHistory[historyCurrent], sceneSampler);
@@ -3340,7 +3342,7 @@ public final class LensEffects {
      */
     private void lightSources(int depthTexture, int count) {
         GL45C.glNamedFramebufferTexture(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, sourceLights, 0);
-        GlStateManager._viewport(0, 0, MAX_SOURCES, 1);
+        GL11.glViewport(0, 0, MAX_SOURCES, 1);
         bindTexture(UNIT_DEPTH, depthTexture, depthSampler);
         bindTexture(UNIT_BRIGHT, brightTexture, brightSampler);
         GL45C.glBindTextureUnit(UNIT_SUN, sunLight[sunLightCurrent]);
@@ -3360,7 +3362,7 @@ public final class LensEffects {
     private void easeSunLight(int depthTexture) {
         int next = 1 - sunLightCurrent;
         GL45C.glNamedFramebufferTexture(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, sunLight[next], 0);
-        GlStateManager._viewport(0, 0, 1, 1);
+        GL11.glViewport(0, 0, 1, 1);
         bindTexture(UNIT_DEPTH, depthTexture, depthSampler);
         bindTexture(UNIT_BRIGHT, brightTexture, brightSampler);
         // Past the units the game's state tracks, as the caustics' are.
@@ -3402,7 +3404,7 @@ public final class LensEffects {
                 && motionX * motionX + motionY * motionY + motionZ * motionZ < HISTORY_RESET_DISTANCE * HISTORY_RESET_DISTANCE;
         int next = 1 - hazeCurrent;
         GL45C.glNamedFramebufferTexture(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, hazeAmount[next], 0);
-        GlStateManager._viewport(0, 0, hazeWidth, hazeHeight);
+        GL11.glViewport(0, 0, hazeWidth, hazeHeight);
         bindTexture(UNIT_DEPTH, depthTexture, depthSampler);
         // Past the units the game's state tracks, as the caustics' are.
         GL45C.glBindTextureUnit(UNIT_HAZE, hazeAmount[hazeCurrent]);
@@ -3465,7 +3467,7 @@ public final class LensEffects {
             waves[i * 4 + 3] = (float) (phase - 2.0 * Math.PI * Math.floor(phase / (2.0 * Math.PI)));
         }
         GL45C.glNamedFramebufferTexture(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, causticSlopes, 0);
-        GlStateManager._viewport(0, 0, CAUSTIC_GRID, CAUSTIC_GRID);
+        GL11.glViewport(0, 0, CAUSTIC_GRID, CAUSTIC_GRID);
         causticSlopeProgram.use();
         causticSlopeProgram.setVectors("Waves", waves, CAUSTIC_WAVES);
         GL45C.glDrawArrays(GL45C.GL_TRIANGLES, 0, 3);
@@ -3477,19 +3479,19 @@ public final class LensEffects {
         causticParity = 1 - causticParity;
         for (int layer = first; layer < layers; layer += fresh ? 1 : 2) {
             GL45C.glNamedFramebufferTexture(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, causticTrace, 0);
-            GlStateManager._viewport(0, 0, CAUSTIC_TRACE_SIZE, CAUSTIC_TRACE_SIZE);
+            GL11.glViewport(0, 0, CAUSTIC_TRACE_SIZE, CAUSTIC_TRACE_SIZE);
             GL45C.glClearNamedFramebufferfv(framebuffer, GL45C.GL_COLOR, 0, NO_LIGHT);
             // Light adds up where folds of it cross.
-            GlStateManager._enableBlend(0);
-            GlStateManager._blendFuncSeparate(GL45C.GL_ONE, GL45C.GL_ONE, GL45C.GL_ONE, GL45C.GL_ONE);
-            GlStateManager._blendEquationSeparate(GL45C.GL_FUNC_ADD, GL45C.GL_FUNC_ADD);
+            GlState.manager()._enableBlend(0);
+            GlState.manager()._blendFuncSeparate(GL45C.GL_ONE, GL45C.GL_ONE, GL45C.GL_ONE, GL45C.GL_ONE);
+            GlState.manager()._blendEquationSeparate(GL45C.GL_FUNC_ADD, GL45C.GL_FUNC_ADD);
             causticProgram.use();
             setWater(causticProgram);
             causticProgram.set("Depth", CAUSTIC_FIRST_DEPTH + layer);
             GL45C.glDrawArraysInstanced(GL45C.GL_TRIANGLE_STRIP, 0, 2 * (CAUSTIC_GRID + 1), CAUSTIC_GRID);
-            GlStateManager._disableBlend(0);
+            GlState.manager()._disableBlend(0);
             GL45C.glNamedFramebufferTextureLayer(framebuffer, GL45C.GL_COLOR_ATTACHMENT0, causticMaps, 0, layer);
-            GlStateManager._viewport(0, 0, CAUSTIC_MAP_SIZE, CAUSTIC_MAP_SIZE);
+            GL11.glViewport(0, 0, CAUSTIC_MAP_SIZE, CAUSTIC_MAP_SIZE);
             bindTexture(UNIT_BRIGHT, causticTrace, depthSampler);
             causticFoldProgram.use();
             GL45C.glDrawArrays(GL45C.GL_TRIANGLES, 0, 3);
@@ -3929,8 +3931,8 @@ public final class LensEffects {
     }
 
     private static void bindTexture(int unit, int texture, int sampler) {
-        GlStateManager._activeTexture(GL45C.GL_TEXTURE0 + unit);
-        GlStateManager._bindTexture(texture);
+        GlState.manager()._activeTexture(GL45C.GL_TEXTURE0 + unit);
+        GlState.manager()._bindTexture(texture);
         GL45C.glBindSampler(unit, sampler);
     }
 

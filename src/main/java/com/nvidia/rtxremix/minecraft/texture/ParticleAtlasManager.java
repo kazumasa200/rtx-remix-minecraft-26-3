@@ -28,7 +28,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
@@ -106,8 +105,8 @@ public class ParticleAtlasManager {
 
     /** The atlas once Minecraft has stitched it, or null to try again on a later frame. */
     private static TextureAtlas stitchedAtlas(Minecraft client, Identifier atlasId) {
-        AbstractTexture tex = client.getTextureManager().getTexture(atlasId);
-        if (!(tex instanceof TextureAtlas atlas)) return null;
+        TextureAtlas atlas = AtlasSprites.atlas(atlasId);
+        if (atlas == null) return null;
         SpriteAtlasAccessor acc = (SpriteAtlasAccessor) atlas;
         if (acc.getWidth() == 0 || acc.getHeight() == 0) {
             LOGGER.warn("Atlas {} dimensions are zero, deferring init", atlasId);

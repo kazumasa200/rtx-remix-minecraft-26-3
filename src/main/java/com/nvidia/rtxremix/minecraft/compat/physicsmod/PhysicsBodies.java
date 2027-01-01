@@ -30,7 +30,6 @@ import net.diebuddies.physics.PhysicsWorld;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -213,15 +212,12 @@ public final class PhysicsBodies {
             return TEXTURE_IDS.get(view);
         }
         Identifier found = null;
-        for (Map.Entry<Identifier, AbstractTexture> entry : ((TextureManagerAccessor) Minecraft.getInstance()
+        for (var entry : ((TextureManagerAccessor) Minecraft.getInstance()
                 .getTextureManager()).rtxremix$byPath().entrySet()) {
-            try {
-                if (entry.getValue().getTextureView() == view) {
-                    found = entry.getKey();
-                    break;
-                }
-            } catch (IllegalStateException notLoaded) {
-                // A texture that has no view yet is not the one asked for.
+            // A texture not loaded yet has no view and is not the one asked for.
+            if (entry.getValue().current != null && entry.getValue().current.textureView() == view) {
+                found = entry.getKey();
+                break;
             }
         }
         TEXTURE_IDS.put(view, found);

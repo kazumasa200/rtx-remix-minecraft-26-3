@@ -5,11 +5,11 @@
 package com.nvidia.rtxremix.minecraft.gl;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import java.nio.IntBuffer;
 import net.minecraft.client.Minecraft;
 import org.joml.Matrix4fc;
+import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL45C;
 import org.lwjgl.system.MemoryStack;
 
@@ -114,19 +114,19 @@ public final class ModOverlayLayer {
         GL45C.glNamedFramebufferTexture(mainFramebuffer, GL45C.GL_COLOR_ATTACHMENT0, color.glId(), 0);
         GL45C.glNamedFramebufferTexture(depthFramebuffer, GL45C.GL_DEPTH_ATTACHMENT, depth.glId(), 0);
 
-        GlStateManager._disableScissorTest();
-        GlStateManager._colorMask(0xF);
+        GlState.manager()._disableScissorTest();
+        GlState.manager()._colorMask(0xF);
         try (MemoryStack stack = MemoryStack.stackPush()) {
             GL45C.glClearNamedFramebufferfv(mainFramebuffer, GL45C.GL_COLOR, 0, stack.floats(0, 0, 0, 0));
         }
 
         boolean zeroToOne = GL45C.glGetInteger(GL45C.GL_CLIP_DEPTH_MODE) == GL45C.GL_ZERO_TO_ONE;
         draw(depthFramebuffer, depthProgram, remixDepthTexture, main.width, main.height, () -> {
-            GlStateManager._colorMask(0);
-            GlStateManager._enableDepthTest();
-            GlStateManager._depthFunc(GL45C.GL_ALWAYS);
-            GlStateManager._depthMask(true);
-            GlStateManager._disableBlend(0);
+            GlState.manager()._colorMask(0);
+            GlState.manager()._enableDepthTest();
+            GlState.manager()._depthFunc(GL45C.GL_ALWAYS);
+            GlState.manager()._depthMask(true);
+            GlState.manager()._disableBlend(0);
             GL45C.glUniform2f(GL45C.glGetUniformLocation(depthProgram, "ViewportSize"), main.width, main.height);
             GL45C.glUniform1f(GL45C.glGetUniformLocation(depthProgram, "Near"), nearPlane);
             GL45C.glUniform1f(GL45C.glGetUniformLocation(depthProgram, "Back"), back);
@@ -135,8 +135,13 @@ public final class ModOverlayLayer {
                     projection.m22(), projection.m32(), projection.m23(), projection.m33());
             GL45C.glUniform1f(GL45C.glGetUniformLocation(depthProgram, "ZeroToOne"), zeroToOne ? 1.0f : 0.0f);
         });
-        GlStateManager._colorMask(0xF);
+        GlState.manager()._colorMask(0xF);
         prepared = true;
+    }
+
+    /** From a successful {@link #prepare} until {@link #capture}. */
+    public boolean isPrepared() {
+        return prepared;
     }
 
     /** Keeps the main target's colour, the other mods' draws over transparency. Called after the level render. */
@@ -156,7 +161,7 @@ public final class ModOverlayLayer {
             layerHeight = main.height;
         }
         GL45C.glNamedFramebufferTexture(mainFramebuffer, GL45C.GL_COLOR_ATTACHMENT0, color.glId(), 0);
-        GlStateManager._disableScissorTest();
+        GlState.manager()._disableScissorTest();
         GL45C.glBlitNamedFramebuffer(mainFramebuffer, layerFramebuffer, 0, 0, main.width, main.height,
                 0, 0, main.width, main.height, GL45C.GL_COLOR_BUFFER_BIT, GL45C.GL_NEAREST);
         captured = true;
@@ -174,20 +179,20 @@ public final class ModOverlayLayer {
         GL45C.glNamedFramebufferTexture(mainFramebuffer, GL45C.GL_COLOR_ATTACHMENT0, color.glId(), 0);
         // The draws blended over transparency, so the kept colour is premultiplied.
         draw(mainFramebuffer, compositeProgram, layerTexture, main.width, main.height, () -> {
-            GlStateManager._disableDepthTest();
-            GlStateManager._depthMask(false);
-            GlStateManager._colorMask(0xF);
-            GlStateManager._enableBlend(0);
-            GlStateManager._blendFuncSeparate(GL45C.GL_ONE, GL45C.GL_ONE_MINUS_SRC_ALPHA, GL45C.GL_ZERO, GL45C.GL_ONE);
-            GlStateManager._blendEquationSeparate(GL45C.GL_FUNC_ADD, GL45C.GL_FUNC_ADD);
+            GlState.manager()._disableDepthTest();
+            GlState.manager()._depthMask(false);
+            GlState.manager()._colorMask(0xF);
+            GlState.manager()._enableBlend(0);
+            GlState.manager()._blendFuncSeparate(GL45C.GL_ONE, GL45C.GL_ONE_MINUS_SRC_ALPHA, GL45C.GL_ZERO, GL45C.GL_ONE);
+            GlState.manager()._blendEquationSeparate(GL45C.GL_FUNC_ADD, GL45C.GL_FUNC_ADD);
         });
     }
 
     private void draw(int framebuffer, int program, int texture, int width, int height, Runnable state) {
         int previousProgram = GL45C.glGetInteger(GL45C.GL_CURRENT_PROGRAM);
         int previousVertexArray = GL45C.glGetInteger(GL45C.GL_VERTEX_ARRAY_BINDING);
-        int previousDrawFramebuffer = GlStateManager.getFrameBuffer(GL45C.GL_DRAW_FRAMEBUFFER);
-        GlStateManager._activeTexture(GL45C.GL_TEXTURE0 + UNIT);
+        int previousDrawFramebuffer = GlState.manager().getFrameBuffer(GL45C.GL_DRAW_FRAMEBUFFER);
+        GlState.manager()._activeTexture(GL45C.GL_TEXTURE0 + UNIT);
         int previousSampler = GL45C.glGetInteger(GL45C.GL_SAMPLER_BINDING);
         int previousTexture = GL45C.glGetInteger(GL45C.GL_TEXTURE_BINDING_2D);
         int[] previousViewport = new int[4];
@@ -197,10 +202,10 @@ public final class ModOverlayLayer {
             viewport.get(previousViewport);
         }
         try {
-            GlStateManager._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, framebuffer);
-            GlStateManager._viewport(0, 0, width, height);
-            GlStateManager._disableCull();
-            GlStateManager._disableScissorTest();
+            GlState.manager()._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, framebuffer);
+            GL11.glViewport(0, 0, width, height);
+            GlState.manager()._disableCull();
+            GlState.manager()._disableScissorTest();
             GL45C.glUseProgram(program);
             state.run();
             GL45C.glBindTextureUnit(UNIT, texture);
@@ -212,8 +217,8 @@ public final class ModOverlayLayer {
             GL45C.glBindTexture(GL45C.GL_TEXTURE_2D, previousTexture);
             GL45C.glBindVertexArray(previousVertexArray);
             GL45C.glUseProgram(previousProgram);
-            GlStateManager._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
-            GlStateManager._viewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]);
+            GlState.manager()._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
+            GL11.glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]);
         }
     }
 

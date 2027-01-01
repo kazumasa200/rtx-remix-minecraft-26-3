@@ -4,12 +4,12 @@
  */
 package com.nvidia.rtxremix.minecraft.weather;
 
+import com.nvidia.rtxremix.minecraft.gl.GlState;
 import com.nvidia.rtxremix.minecraft.gl.GlTextures;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import com.mojang.renderpearl.backend.opengl.GlTextureView;
@@ -17,10 +17,10 @@ import com.nvidia.rtxremix.minecraft.camera.LevelViewPose;
 import com.nvidia.rtxremix.minecraft.camera.PortalWarp;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
+import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL45C;
 import org.lwjgl.system.MemoryStack;
 import org.lwjgl.system.MemoryUtil;
@@ -353,8 +353,8 @@ public final class RemixWeatherRenderer {
         if (!(mainTarget.getColorTexture() instanceof GlTexture targetColor)) {
             return;
         }
-        int rainTexture = glTexture(client.getTextureManager().getTexture(RAIN_TEXTURE));
-        int snowTexture = glTexture(client.getTextureManager().getTexture(SNOW_TEXTURE));
+        int rainTexture = glTextureView(client.getTextureManager().getTexture(RAIN_TEXTURE).textureView());
+        int snowTexture = glTextureView(client.getTextureManager().getTexture(SNOW_TEXTURE).textureView());
         int lightmap = glTextureView(client.gameRenderer.lightmap());
         ensurePrograms();
         ensureSamplers();
@@ -373,7 +373,7 @@ public final class RemixWeatherRenderer {
 
         int previousProgram = GL45C.glGetInteger(GL45C.GL_CURRENT_PROGRAM);
         int previousVertexArray = GL45C.glGetInteger(GL45C.GL_VERTEX_ARRAY_BINDING);
-        int previousDrawFramebuffer = GlStateManager.getFrameBuffer(GL45C.GL_DRAW_FRAMEBUFFER);
+        int previousDrawFramebuffer = GlState.manager().getFrameBuffer(GL45C.GL_DRAW_FRAMEBUFFER);
         int[] previousViewport = new int[4];
         int[] previousSamplers = new int[UNIT_COUNT];
         try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -382,22 +382,22 @@ public final class RemixWeatherRenderer {
             viewport.get(previousViewport);
         }
         for (int unit = 0; unit < UNIT_COUNT; unit++) {
-            GlStateManager._activeTexture(GL45C.GL_TEXTURE0 + unit);
+            GlState.manager()._activeTexture(GL45C.GL_TEXTURE0 + unit);
             previousSamplers[unit] = GL45C.glGetInteger(GL45C.GL_SAMPLER_BINDING);
         }
 
         try {
-            GlStateManager._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, framebuffer);
-            GlStateManager._viewport(0, 0, mainTarget.width, mainTarget.height);
-            GlStateManager._disableDepthTest();
-            GlStateManager._depthMask(false);
-            GlStateManager._disableCull();
-            GlStateManager._disableScissorTest();
-            GlStateManager._colorMask(0xF);
-            GlStateManager._enableBlend(0);
-            GlStateManager._blendFuncSeparate(
+            GlState.manager()._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, framebuffer);
+            GL11.glViewport(0, 0, mainTarget.width, mainTarget.height);
+            GlState.manager()._disableDepthTest();
+            GlState.manager()._depthMask(false);
+            GlState.manager()._disableCull();
+            GlState.manager()._disableScissorTest();
+            GlState.manager()._colorMask(0xF);
+            GlState.manager()._enableBlend(0);
+            GlState.manager()._blendFuncSeparate(
                     GL45C.GL_SRC_ALPHA, GL45C.GL_ONE_MINUS_SRC_ALPHA, GL45C.GL_ONE, GL45C.GL_ZERO);
-            GlStateManager._blendEquationSeparate(GL45C.GL_FUNC_ADD, GL45C.GL_FUNC_ADD);
+            GlState.manager()._blendEquationSeparate(GL45C.GL_FUNC_ADD, GL45C.GL_FUNC_ADD);
 
             if (rain > 0) {
                 copyBackground(mainTarget.width, mainTarget.height);
@@ -427,8 +427,8 @@ public final class RemixWeatherRenderer {
             }
             GL45C.glBindVertexArray(previousVertexArray);
             GL45C.glUseProgram(previousProgram);
-            GlStateManager._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
-            GlStateManager._viewport(
+            GlState.manager()._glBindFramebuffer(GL45C.GL_DRAW_FRAMEBUFFER, previousDrawFramebuffer);
+            GL11.glViewport(
                     previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3]);
         }
     }
@@ -485,24 +485,16 @@ public final class RemixWeatherRenderer {
     }
 
     private static void bindTexture(int unit, int texture, int sampler) {
-        GlStateManager._activeTexture(GL45C.GL_TEXTURE0 + unit);
-        GlStateManager._bindTexture(texture);
+        GlState.manager()._activeTexture(GL45C.GL_TEXTURE0 + unit);
+        GlState.manager()._bindTexture(texture);
         GL45C.glBindSampler(unit, sampler);
-    }
-
-    private static int glTexture(AbstractTexture texture) {
-        GpuTexture gpuTexture = texture.getTexture();
-        if (gpuTexture instanceof GlTexture glTexture) {
-            return glTexture.glId();
-        }
-        throw new IllegalStateException("Weather texture is not an OpenGL texture");
     }
 
     private static int glTextureView(GpuTextureView view) {
         if (view instanceof GlTextureView glView) {
             return glView.texture().glId();
         }
-        throw new IllegalStateException("Lightmap is not an OpenGL texture");
+        throw new IllegalStateException("Texture is not an OpenGL texture");
     }
 
     private void ensureGeometryObjects() {

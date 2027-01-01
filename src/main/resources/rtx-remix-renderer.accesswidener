@@ -31,6 +31,16 @@ accessible class net/minecraft/world/level/lighting/BlockLightSectionStorage$Blo
 accessible class net/minecraft/world/level/chunk/PalettedContainer$Data
 accessible field net/minecraft/world/level/chunk/PalettedContainer data Lnet/minecraft/world/level/chunk/PalettedContainer$Data;
 
+# The OpenGL device's state record and a texture's GL name
+accessible field com/mojang/renderpearl/frontend/FrontendGpuDevice backend Lcom/mojang/renderpearl/backend/api/GpuDeviceBackend;
+accessible class com/mojang/renderpearl/backend/opengl/GlDevice
+accessible class com/mojang/renderpearl/backend/opengl/GlTexture
+accessible class net/minecraft/client/renderer/texture/TextureManager$Entry
+accessible field net/minecraft/client/renderer/texture/TextureManager$Entry provider Lnet/minecraft/client/renderer/texture/TextureProvider;
+accessible field net/minecraft/client/renderer/texture/TextureManager$Entry current Lnet/minecraft/client/renderer/texture/TextureHandle;
+# The pipeline a render type draws with outside order-independent transparency
+accessible field net/minecraft/client/renderer/rendertype/RenderType nonOitPipeline Lcom/mojang/blaze3d/pipeline/RenderPipeline;
+
 # Packed ABGR pixel reads, which the texture conversions are written against
 accessible method com/mojang/blaze3d/platform/NativeImage getPixelABGR (II)I
 accessible field net/minecraft/client/renderer/texture/TextureAtlasSprite padding I

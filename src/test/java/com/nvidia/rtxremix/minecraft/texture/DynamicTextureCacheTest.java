@@ -4,17 +4,14 @@
  */
 package com.nvidia.rtxremix.minecraft.texture;
 
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import org.junit.jupiter.api.Test;
 
 import java.lang.ref.WeakReference;
-import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
-import sun.misc.Unsafe;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -38,7 +35,7 @@ class DynamicTextureCacheTest {
     void aGlyphPageIsReadLiveAndOutlivesClear() {
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", "default/0");
         GlyphPageMirror page = new GlyphPageMirror(256, 256, false);
-        DynamicTextureCache.onRegisterGlyphPage(id, newTexture(), page);
+        DynamicTextureCache.onRegisterGlyphPage(id, FakeGpuTexture.create(), page);
 
         assertTrue(DynamicTextureCache.isGlyphPage(id));
         DynamicTextureCache.Pixels empty = DynamicTextureCache.get(id);
@@ -62,9 +59,9 @@ class DynamicTextureCacheTest {
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", "default/1");
         GlyphPageMirror replaced = new GlyphPageMirror(256, 256, false);
         GlyphPageMirror fresh = new GlyphPageMirror(256, 256, true);
-        DynamicTextureCache.onRegisterGlyphPage(id, newTexture(), replaced);
+        DynamicTextureCache.onRegisterGlyphPage(id, FakeGpuTexture.create(), replaced);
 
-        DynamicTextureCache.onRegisterGlyphPage(id, newTexture(), fresh);
+        DynamicTextureCache.onRegisterGlyphPage(id, FakeGpuTexture.create(), fresh);
 
         assertSame(fresh.data(), DynamicTextureCache.get(id).data());
     }
@@ -72,8 +69,8 @@ class DynamicTextureCacheTest {
     @Test
     void clearKeepsTheSnapshotAndRegistrationOfALiveTexture() {
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", "skins/live");
-        AbstractTexture texture = newTexture();
-        DynamicTextureCache.onRegisterTexture(id, texture, null);
+        GpuTexture texture = FakeGpuTexture.create();
+        DynamicTextureCache.onRegisterTexture(id, texture);
         try (NativeImage image = new NativeImage(1, 1, true)) {
             assertTrue(DynamicTextureCache.captureFromUpload(texture, image));
         }
@@ -93,54 +90,57 @@ class DynamicTextureCacheTest {
     }
 
     @Test
-    void clearDropsAClosedImageTextureWhileItIsStillReachable() {
+    void clearDropsAClosedTextureWhileItIsStillReachable() {
         // The texture stays strongly reachable, as one the TextureManager keeps
-        // registered is, so only its closed image can tell the cache it is gone.
+        // registered is, so only its being closed can tell the cache it is gone.
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", "dynamic/closed-map");
-        DynamicTexture texture = imageTexture(new NativeImage(1, 1, true));
-        DynamicTextureCache.onRegisterTexture(id, texture, texture.getPixels());
+        GpuTexture texture = uploaded(id);
         assertNotNull(DynamicTextureCache.get(id));
 
         texture.close();
-        assertTrue(texture.getPixels().isClosed());
         DynamicTextureCache.clear();
 
         assertNull(DynamicTextureCache.get(id));
     }
 
     @Test
-    void clearKeepsALiveImageTextureWhenAClosedTextureSharesItsId() {
+    void clearKeepsALiveTextureWhenAClosedTextureSharesItsId() {
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", "dynamic/replaced-map");
-        DynamicTexture closed = imageTexture(new NativeImage(1, 1, true));
-        DynamicTextureCache.onRegisterTexture(id, closed, closed.getPixels());
+        GpuTexture closed = uploaded(id);
         closed.close();
-        try (DynamicTexture live = imageTexture(new NativeImage(1, 1, true))) {
-            DynamicTextureCache.onRegisterTexture(id, live, live.getPixels());
-            DynamicTextureCache.Pixels captured = DynamicTextureCache.get(id);
+        GpuTexture live = uploaded(id);
+        DynamicTextureCache.Pixels captured = DynamicTextureCache.get(id);
 
-            DynamicTextureCache.clear();
+        DynamicTextureCache.clear();
 
-            assertSame(captured, DynamicTextureCache.get(id));
-        }
+        assertSame(captured, DynamicTextureCache.get(id));
+        assertFalse(live.isClosed());
     }
 
     @Test
-    void capacityPruningDropsClosedImageTexturesWithoutWaitingForCollection() {
+    void aTextureRegisteredUnderATakenIdDoesNotShowTheFormerOnesPixels() {
+        // A skin is registered with its pixels already in, so nothing is captured for it:
+        // the caller then reads it back from the GPU.
+        Identifier id = Identifier.fromNamespaceAndPath("minecraft", "skins/replaced");
+        GpuTexture former = uploaded(id);
+
+        DynamicTextureCache.onRegisterTexture(id, FakeGpuTexture.create());
+
+        assertNull(DynamicTextureCache.get(id));
+        assertFalse(former.isClosed());
+    }
+
+    @Test
+    void capacityPruningDropsClosedTexturesWithoutWaitingForCollection() {
         Identifier closedId = Identifier.fromNamespaceAndPath("minecraft", "dynamic/pruned-map");
-        DynamicTexture closed = imageTexture(new NativeImage(1, 1, true));
-        DynamicTextureCache.onRegisterTexture(closedId, closed, closed.getPixels());
+        GpuTexture closed = uploaded(closedId);
         closed.close();
-        List<AbstractTexture> live = new ArrayList<>();
+        List<GpuTexture> live = new ArrayList<>();
         for (int i = 0; i < DynamicTextureCache.capacity(); i++) {
-            AbstractTexture texture = newTexture();
-            live.add(texture);
-            Identifier id = Identifier.fromNamespaceAndPath("minecraft", "skins/closed-map-neighbour-" + i);
-            try (NativeImage image = new NativeImage(1, 1, true)) {
-                DynamicTextureCache.onRegisterTexture(id, texture, image);
-            }
+            live.add(uploaded(Identifier.fromNamespaceAndPath("minecraft", "skins/closed-map-neighbour-" + i)));
         }
 
-        assertTrue(closed.getPixels().isClosed());
+        assertTrue(closed.isClosed());
         assertNull(DynamicTextureCache.get(closedId));
         assertEquals(DynamicTextureCache.capacity(), live.size());
     }
@@ -152,14 +152,14 @@ class DynamicTextureCacheTest {
     @Test
     void clearDropsTheSnapshotOfATextureTheGameReleased() throws InterruptedException {
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", "skins/released");
-        AbstractTexture texture = newTexture();
-        DynamicTextureCache.onRegisterTexture(id, texture, null);
+        GpuTexture texture = FakeGpuTexture.create();
+        DynamicTextureCache.onRegisterTexture(id, texture);
         try (NativeImage image = new NativeImage(1, 1, true)) {
             assertTrue(DynamicTextureCache.captureFromUpload(texture, image));
         }
         assertNotNull(DynamicTextureCache.get(id));
 
-        WeakReference<AbstractTexture> collected = new WeakReference<>(texture);
+        WeakReference<GpuTexture> collected = new WeakReference<>(texture);
         texture = null;
         for (int attempt = 0; attempt < 20 && collected.get() != null; attempt++) {
             System.gc();
@@ -184,7 +184,7 @@ class DynamicTextureCacheTest {
     @Test
     void aResizedGlyphPageReportsActualDimensionsAndReleasesItsPixels() {
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", "compat-test/resized-font");
-        AbstractTexture texture = newTexture();
+        GpuTexture texture = FakeGpuTexture.create();
         GlyphPageMirror page = new GlyphPageMirror(1024, 512, false);
         DynamicTextureCache.onRegisterGlyphPage(id, texture, page);
         DynamicTextureCache.Pixels pixels = DynamicTextureCache.get(id);
@@ -203,8 +203,8 @@ class DynamicTextureCacheTest {
     @Test
     void closingAnOldPageCannotUnregisterTheReplacementWithTheSameId() {
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", "compat-test/reloaded-font");
-        AbstractTexture oldTexture = newTexture();
-        AbstractTexture newTexture = newTexture();
+        GpuTexture oldTexture = FakeGpuTexture.create();
+        GpuTexture newTexture = FakeGpuTexture.create();
         GlyphPageMirror oldPage = new GlyphPageMirror(1024, 1024, true);
         GlyphPageMirror newPage = new GlyphPageMirror(256, 256, true);
         DynamicTextureCache.onRegisterGlyphPage(id, oldTexture, oldPage);
@@ -229,14 +229,14 @@ class DynamicTextureCacheTest {
     @Test
     void capacityPruningNeverDropsTheSnapshotOfALiveTexture() {
         int count = DynamicTextureCache.capacity() + 8;
-        List<AbstractTexture> live = new ArrayList<>(count);
+        List<GpuTexture> live = new ArrayList<>(count);
         List<Identifier> ids = new ArrayList<>(count);
         for (int i = 0; i < count; i++) {
             Identifier id = Identifier.fromNamespaceAndPath("minecraft", "skins/crowd-" + i);
-            AbstractTexture texture = newTexture();
+            GpuTexture texture = FakeGpuTexture.create();
             live.add(texture);
             ids.add(id);
-            DynamicTextureCache.onRegisterTexture(id, texture, null);
+            DynamicTextureCache.onRegisterTexture(id, texture);
             try (NativeImage image = new NativeImage(1, 1, true)) {
                 assertTrue(DynamicTextureCache.captureFromUpload(texture, image));
             }
@@ -248,28 +248,13 @@ class DynamicTextureCacheTest {
         assertEquals(count, live.size());
     }
 
-    private static AbstractTexture newTexture() {
-        return new AbstractTexture() {};
-    }
-
-    /**
-     * A {@link DynamicTexture} holding {@code pixels}. Every constructor creates the GPU
-     * texture on RenderSystem's device, which a unit test has none of, and the cache reads
-     * nothing of the texture but its image, so the texture is allocated without running a
-     * constructor and handed the image directly.
-     */
-    private static DynamicTexture imageTexture(NativeImage pixels) {
-        try {
-            Field theUnsafe = Unsafe.class.getDeclaredField("theUnsafe");
-            theUnsafe.setAccessible(true);
-            DynamicTexture texture = (DynamicTexture) ((Unsafe) theUnsafe.get(null))
-                    .allocateInstance(DynamicTexture.class);
-            Field image = DynamicTexture.class.getDeclaredField("pixels");
-            image.setAccessible(true);
-            image.set(texture, pixels);
-            return texture;
-        } catch (ReflectiveOperationException e) {
-            throw new AssertionError(e);
+    /** A registered texture that holds one uploaded image, as a map's does. */
+    private static GpuTexture uploaded(Identifier id) {
+        GpuTexture texture = FakeGpuTexture.create();
+        DynamicTextureCache.onRegisterTexture(id, texture);
+        try (NativeImage image = new NativeImage(1, 1, true)) {
+            assertTrue(DynamicTextureCache.captureFromUpload(texture, image));
         }
+        return texture;
     }
 }

@@ -1616,7 +1616,7 @@ public class RemixRenderer {
             // it on early frames.
             // The Remix camera of an orthographic view stands far behind the game's, out of its fluid.
             boolean orthographic = orthographicView.active();
-            boolean underwater = !orthographic && camera.getFluidInCamera() == FogType.WATER;
+            boolean underwater = !orthographic && camera.getFogType() == FogType.WATER;
             long materialHandle = 0;
             if (underwater && textureManager != null) {
                 RemixMaterial cameraMediumMaterial = textureManager.getWaterCameraMediumMaterial();

@@ -26,19 +26,19 @@ public final class ImmediatelyFastMixinPlugin implements IMixinConfigPlugin {
             supported = supports(version);
             if (!supported) {
                 LOGGER.warn("ImmediatelyFast {} is untested; skipping Remix's map/sign compatibility hooks. "
-                        + "Map/sign capture may be incorrect. Use ImmediatelyFast 1.17.1 for supported integration. "
+                        + "Map/sign capture may be incorrect. Use ImmediatelyFast 1.18.1 for supported integration. "
                         + "General glyph capture and ImmediatelyFast's own optimizations remain enabled.",
                         version.getFriendlyString());
             }
         });
     }
 
-    /** Build metadata such as +26.3 does not change the supported API version. */
+    /** Build metadata such as +26.4.1 does not change the supported API version. */
     static boolean supports(Version version) {
         return version instanceof SemanticVersion semantic
                 && semantic.getVersionComponentCount() == 3
                 && semantic.getVersionComponent(0) == 1
-                && semantic.getVersionComponent(1) == 17
+                && semantic.getVersionComponent(1) == 18
                 && semantic.getVersionComponent(2) == 1
                 && semantic.getPrereleaseKey().isEmpty();
     }

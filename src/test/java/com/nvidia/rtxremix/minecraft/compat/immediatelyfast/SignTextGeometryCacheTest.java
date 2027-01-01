@@ -4,9 +4,10 @@
  */
 package com.nvidia.rtxremix.minecraft.compat.immediatelyfast;
 
+import net.minecraft.client.gui.GuiPipeline;
+import com.nvidia.rtxremix.minecraft.texture.FakeGpuTexture;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import com.nvidia.rtxremix.minecraft.texture.DynamicTextureCache;
 import com.nvidia.rtxremix.minecraft.texture.GlyphPageMirror;
@@ -26,7 +27,6 @@ import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.AbstractSignRenderer;
 import net.minecraft.client.renderer.blockentity.state.SignRenderState;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FontDescription;
 import net.minecraft.network.chat.FormattedText;
@@ -159,7 +159,7 @@ class SignTextGeometryCacheTest {
         SignRenderState state = state();
         SignTextGeometryCache cache = new SignTextGeometryCache();
         var before = cache.get(font, state, text);
-        AbstractTexture texture = new AbstractTexture() {};
+        var texture = FakeGpuTexture.create();
         GlyphPageMirror page = new GlyphPageMirror(1024, 1024, true);
         DynamicTextureCache.onRegisterGlyphPage(Identifier.parse("minecraft:compat-test/sign-font"), texture, page);
         DynamicTextureCache.onReleaseGlyphPage(texture, page);
@@ -282,7 +282,7 @@ class SignTextGeometryCacheTest {
         @Override public void render(Matrix4fc pose, VertexConsumer consumer, int light, boolean inverseDepth) {}
         @Override public RenderType renderType(Font.DisplayMode mode) { return null; }
         @Override public GpuTextureView textureView() { return null; }
-        @Override public RenderPipeline guiPipeline() { return null; }
+        @Override public GuiPipeline guiPipeline() { return null; }
         @Override public float right() { return left + 5; }
         @Override public float bottom() { return top + 8; }
     }

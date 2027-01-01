@@ -11,6 +11,12 @@ also part of every mod file name.
 
 ## Unreleased
 
+### Changed
+
+- This build is for Minecraft 26.4.1. It needs Fabric Loader 0.20.1 or later and
+  Fabric API 0.170.1+26.4.1 or later, and works with Sodium 0.9.4, Distant
+  Horizons 3.5.0, ImmediatelyFast 1.18.1 and Physics Mod 3.2.8 for that version
+
 ### Fixed
 
 - RTX starts on Windows 10 again. The runtime in 0.4.0-pre.16 and 0.4.0-pre.17

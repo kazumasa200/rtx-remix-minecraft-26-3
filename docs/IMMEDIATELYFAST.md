@@ -1,9 +1,9 @@
 # ImmediatelyFast compatibility
 
-The optional adapter targets ImmediatelyFast 1.17.1+26.3. It uses that artifact
+The optional adapter targets ImmediatelyFast 1.18.1+26.4.1. It uses that artifact
 as a compile-only API dependency; the renderer does not bundle its JAR or classes.
 The compatibility Mixin configuration applies only to that supported version,
-including its `+26.3` build metadata. Other versions warn once at startup and
+including its `+26.4.1` build metadata. Other versions warn once at startup and
 skip the map/sign adapter rather than preventing the game from starting. Their
 map/sign capture is untested and may be incorrect; this is launch tolerance,
 not a claim of rendering compatibility. Qualify another version against its

@@ -1005,7 +1005,7 @@ public final class BlockQuadEmitter {
         fluidCheckPos.set(fluidPos.getX(), fluidPos.getY() + 1, fluidPos.getZ());
         FluidState aboveFluid = getCachedFluidState(world,
                 fluidCheckPos.getX(), fluidCheckPos.getY(), fluidCheckPos.getZ());
-        boolean submerged = aboveFluid.getType().isSame(fluidState.getType());
+        boolean submerged = aboveFluid.is(fluidState.getType());
         boolean waterTopCovered = false;
         if (isWater && !submerged && fluidState.isSource()) {
             BlockState aboveState = getCachedBlockState(world,
@@ -1072,7 +1072,7 @@ public final class BlockQuadEmitter {
                 fluidCheckPos.getX(), fluidCheckPos.getY(), fluidCheckPos.getZ());
         BlockState belowState = getCachedBlockState(world,
                 fluidCheckPos.getX(), fluidCheckPos.getY(), fluidCheckPos.getZ());
-        if (!belowFluid.getType().isSame(fluidState.getType()) && !belowState.isSolidRender()) {
+        if (!belowFluid.is(fluidState.getType()) && !belowState.isSolidRender()) {
             // On glass or ice the bottom rises into the water, as the glass's top sinks into the glass.
             float bottom = isWater && holdsMedium(belowState) ? ly + CONTACT_FACE_INSET : ly;
             setPos4(tempPositions, lx, bottom, lz + 1, lx + 1, bottom, lz + 1,
@@ -1102,7 +1102,7 @@ public final class BlockQuadEmitter {
             BlockState sideState = getCachedBlockState(world,
                     fluidCheckPos.getX(), fluidCheckPos.getY(), fluidCheckPos.getZ());
 
-            if (sideFluid.getType().isSame(fluidState.getType())) continue;
+            if (sideFluid.is(fluidState.getType())) continue;
             if (sideState.isSolidRender()) continue;
 
             float sideH0, sideH1;
@@ -1212,7 +1212,7 @@ public final class BlockQuadEmitter {
         }
 
         if (waterTopCellCacheFluid == null
-                || !waterTopCellCacheFluid.getType().isSame(referenceFluid.getType())) {
+                || !waterTopCellCacheFluid.is(referenceFluid.getType())) {
             Arrays.fill(waterTopCellCache, FluidTopOcclusion.UNKNOWN);
             waterTopCellCacheFluid = referenceFluid;
         }
@@ -1278,12 +1278,12 @@ public final class BlockQuadEmitter {
         }
 
         FluidState fluid = getCachedFluidState(world, worldX, worldY, worldZ);
-        if (!fluid.getType().isSame(referenceFluid.getType()) || !fluid.isSource()) {
+        if (!fluid.is(referenceFluid.getType()) || !fluid.isSource()) {
             return FluidTopOcclusion.EXPOSED;
         }
 
         FluidState aboveFluid = getCachedFluidState(world, worldX, worldY + 1, worldZ);
-        if (aboveFluid.getType().isSame(referenceFluid.getType())) {
+        if (aboveFluid.is(referenceFluid.getType())) {
             return FluidTopOcclusion.BLOCKED;
         }
 
@@ -1304,14 +1304,14 @@ public final class BlockQuadEmitter {
                 fluidCheckPos.set(worldX + dx, worldY + 1, worldZ + dz);
                 FluidState aboveFluid = getCachedFluidState(world,
                         fluidCheckPos.getX(), fluidCheckPos.getY(), fluidCheckPos.getZ());
-                if (aboveFluid.getType().isSame(referenceFluid.getType())) {
+                if (aboveFluid.is(referenceFluid.getType())) {
                     return 1.0f;
                 }
 
                 fluidCheckPos.set(worldX + dx, worldY, worldZ + dz);
                 FluidState fs = getCachedFluidState(world,
                         fluidCheckPos.getX(), fluidCheckPos.getY(), fluidCheckPos.getZ());
-                if (fs.getType().isSame(referenceFluid.getType())) {
+                if (fs.is(referenceFluid.getType())) {
                     float h = fs.getOwnHeight();
                     totalHeight += h;
                     count++;

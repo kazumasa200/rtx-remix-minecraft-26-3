@@ -4,6 +4,7 @@
  */
 package com.nvidia.rtxremix.minecraft.entity;
 
+import net.minecraft.util.ARGB;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.QuadInstance;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -736,7 +737,7 @@ public class RemixCapturingConsumer implements VertexConsumer {
         int quadStart = vertexCount;
         int overlay = instance.overlayCoords();
         for (int v = 0; v < 4; v++) {
-            quadColors[v] = applyEntityOverlay(instance.getColor(v), overlay);
+            quadColors[v] = applyEntityOverlay(ARGB.scaleRGB(instance.getColor(), instance.getBrightness(v)), overlay);
         }
         boolean cardFace = isFullCardFace(quad);
         int[] rects = cardFace

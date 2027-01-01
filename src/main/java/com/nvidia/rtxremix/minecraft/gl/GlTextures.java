@@ -4,7 +4,6 @@
  */
 package com.nvidia.rtxremix.minecraft.gl;
 
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 
 /**
  * Deletes GL textures the way renderpearl does. Its state manager remembers the texture bound on
@@ -23,7 +22,7 @@ public final class GlTextures {
     /** Deletes a texture; 0 names none and is skipped. */
     public static void delete(int texture) {
         if (texture != 0) {
-            GlStateManager._deleteTexture(texture);
+            GlState.manager()._deleteTexture(texture);
         }
     }
 

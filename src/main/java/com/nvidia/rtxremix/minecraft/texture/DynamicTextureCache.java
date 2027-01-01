@@ -5,6 +5,7 @@
 package com.nvidia.rtxremix.minecraft.texture;
 
 import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.renderpearl.api.textures.GpuTexture;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -13,19 +14,18 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 /**
  * Pixel cache for dynamic textures (maps, player skins, etc.) that are not
  * accessible through the resource manager.
  *
- * <p>Every such texture is a {@code DynamicTexture}, player skins downloaded from the
- * Mojang CDN included: {@code TextureManagerMixin} intercepts {@code register()} to record
- * the texture-to-identifier mapping in {@link #TEXTURE_IDS}, and
- * {@code NativeImageBackedTextureMixin} captures pixel data at upload time via
- * {@link #captureFromUpload}.
+ * <p>Code that makes such a texture hands the texture manager its handle
+ * ({@code ExternalTextureProvider}): {@code TextureManagerMixin} records the id of the GPU texture
+ * behind it in {@link #TEXTURE_IDS}, and {@code NativeImageMixin} captures the pixels of every whole
+ * image written to it afterwards, as a map's are, via {@link #captureFromUpload}. One written before
+ * it is registered, as a downloaded skin is, is read back from the GPU when a material first needs it
+ * ({@link GpuTextureReadback}).
  *
  * <p>Font glyph pages are served here too but never snapshotted: Minecraft assembles a
  * page on the GPU one glyph at a time and {@link GlyphPageMirror} follows along, so
@@ -39,8 +39,8 @@ import net.minecraft.resources.Identifier;
  * whole client session and uploads it exactly once, so a snapshot dropped for any reason
  * other than its texture's release would never be captured again and the player would
  * render with the default skin until the game restarts. {@link #TEXTURE_IDS} holds its
- * keys weakly. Image-backed textures also count as released once their image is closed:
- * vanilla can close a map texture without removing it from the texture manager.
+ * keys weakly, and a texture counts as released once it is closed: vanilla can close one
+ * without removing it from the texture manager.
  *
  * <p>Versions are monotonic for the life of the process. Consumers keep the version they
  * last applied and compare it against the current one, so a counter reset would let a
@@ -63,11 +63,11 @@ public final class DynamicTextureCache {
             Collections.synchronizedMap(new HashMap<>());
 
     /**
-     * Maps a texture object to its identifier so that the upload-time mixin
-     * ({@code NativeImageBackedTextureMixin}) can look up the id when {@code upload()} fires.  Uses identity semantics
-     * since {@code AbstractTexture} does not override {@code equals}/{@code hashCode}.
+     * Maps a GPU texture to the id it is registered under, for the upload-time mixin
+     * ({@code NativeImageMixin}). Identity semantics, since no GPU texture overrides
+     * {@code equals}/{@code hashCode}.
      */
-    private static final Map<AbstractTexture, Identifier> TEXTURE_IDS =
+    private static final Map<GpuTexture, Identifier> TEXTURE_IDS =
             Collections.synchronizedMap(new WeakHashMap<>());
     private static long nextVersion = 1L;
     private static long glyphGeneration;
@@ -75,21 +75,17 @@ public final class DynamicTextureCache {
     // ---- Called from TextureManagerMixin ----
 
     /**
-     * Records the identifier for a texture about to be registered.
-     * If the image is already available, pixels are captured immediately.
-     * The mapping stays live so later uploads from mutable textures can replace
-     * the cached pixels.
+     * Records the id a texture is registered under, so that later uploads to it replace its
+     * pixels. What another texture had under that id is its no longer.
      */
-    public static void onRegisterTexture(Identifier id, AbstractTexture texture, NativeImage imageOrNull) {
-        TEXTURE_IDS.put(texture, id);
-        if (imageOrNull != null) {
-            // Image available now (e.g. cape textures, non-async paths).
-            store(id, extractPixels(imageOrNull));
+    public static void onRegisterTexture(Identifier id, GpuTexture texture) {
+        if (!id.equals(TEXTURE_IDS.put(texture, id))) {
+            CACHE.remove(id);
         }
     }
 
     /** Registers the mirror of a glyph page under the id {@code FontStorage} gave it. */
-    public static void onRegisterGlyphPage(Identifier id, AbstractTexture texture, GlyphPageMirror page) {
+    public static void onRegisterGlyphPage(Identifier id, GpuTexture texture, GlyphPageMirror page) {
         TEXTURE_IDS.put(texture, id);
         GlyphPageMirror previous = GLYPH_PAGES.put(id, page);
         if (previous != null && previous != page) {
@@ -98,7 +94,7 @@ public final class DynamicTextureCache {
     }
 
     /** Releases only this registration; closing a replaced page must not remove its successor. */
-    public static void onReleaseGlyphPage(AbstractTexture texture, GlyphPageMirror page) {
+    public static void onReleaseGlyphPage(GpuTexture texture, GlyphPageMirror page) {
         Identifier id = TEXTURE_IDS.remove(texture);
         if (id != null && GLYPH_PAGES.remove(id, page)) {
             glyphGeneration++;
@@ -114,11 +110,11 @@ public final class DynamicTextureCache {
 
     /**
      * Captures pixel data at upload time, where {@code image} is guaranteed non-null.
-     * Called from {@code NativeImageBackedTextureMixin}.
+     * Called from {@code NativeImageMixin}.
      *
      * @return true if the texture was registered and pixels were stored
      */
-    public static boolean captureFromUpload(AbstractTexture texture, NativeImage image) {
+    public static boolean captureFromUpload(GpuTexture texture, NativeImage image) {
         Identifier id = TEXTURE_IDS.get(texture);
         if (id == null) return false;
         store(id, extractPixels(image));
@@ -198,10 +194,7 @@ public final class DynamicTextureCache {
         Set<Identifier> liveIds = new HashSet<>();
         synchronized (TEXTURE_IDS) {
             for (var entry : TEXTURE_IDS.entrySet()) {
-                // A closed texture keeps its image reference, so the image's own
-                // closed flag is what marks it released.
-                if (!(entry.getKey() instanceof DynamicTexture texture)
-                        || !texture.getPixels().isClosed()) {
+                if (!entry.getKey().isClosed()) {
                     liveIds.add(entry.getValue());
                 }
             }

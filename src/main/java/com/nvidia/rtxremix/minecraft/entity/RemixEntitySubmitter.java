@@ -66,7 +66,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.Identifier;
@@ -2677,9 +2676,9 @@ public class RemixEntitySubmitter {
         try {
             var client = Minecraft.getInstance();
             if (client == null) return null;
-            AbstractTexture tex = client.getTextureManager().getTexture(textureId);
-            if (!(tex instanceof TextureAtlas atlas)) {
-                LOGGER.warn("Atlas texture {} is not a TextureAtlas", textureId);
+            TextureAtlas atlas = AtlasSprites.atlas(textureId);
+            if (atlas == null) {
+                LOGGER.warn("Atlas texture {} has no atlas", textureId);
                 failedTextures.add(textureId);
                 return null;
             }

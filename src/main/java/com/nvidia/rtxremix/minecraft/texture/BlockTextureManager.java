@@ -26,8 +26,8 @@ import com.nvidia.rtxremix.minecraft.profiling.ProfileScope;
 import com.nvidia.rtxremix.minecraft.util.DirectBufferPool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-
 import java.io.File;
+
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -38,7 +38,6 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
@@ -400,8 +399,8 @@ public class BlockTextureManager {
             Minecraft client = Minecraft.getInstance();
             if (api == null || client == null || client.getTextureManager() == null) return;
 
-            AbstractTexture tex = client.getTextureManager().getTexture(BLOCK_ATLAS_ID);
-            if (!(tex instanceof TextureAtlas spriteAtlas)) return;
+            TextureAtlas spriteAtlas = AtlasSprites.atlas(BLOCK_ATLAS_ID);
+            if (spriteAtlas == null) return;
 
             captureAtlas(api, spriteAtlas);
             LabPBRConverter.VariantCache labPBRVariants;

@@ -4,7 +4,7 @@
  */
 package com.nvidia.rtxremix.minecraft.compat.physicsmod.mixin;
 
-import com.mojang.renderpearl.api.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.nvidia.rtxremix.minecraft.compat.physicsmod.PhysicsBodies;
 import java.nio.ByteBuffer;
 import net.diebuddies.physics.Model;

@@ -7,7 +7,7 @@ import javax.inject.Inject
 import org.gradle.process.ExecOperations
 
 plugins {
-    id 'net.fabricmc.fabric-loom' version '1.18.4'
+    id 'net.fabricmc.fabric-loom' version '1.20.2'
     id 'java'
 }
 
@@ -205,27 +205,27 @@ loom {
 // Fabric API (keep in sync with FABRIC_API_VERSION in packaging/installer.ps1,
 // which is what gets installed at runtime on the user's machine). One literal
 // serves both the compile dependency and stageFabricApi.
-def fabricApiCoordinate = "net.fabricmc.fabric-api:fabric-api:0.165.0+26.3"
+def fabricApiCoordinate = "net.fabricmc.fabric-api:fabric-api:0.170.1+26.4.1"
 
 dependencies {
     // Minecraft and Fabric
-    minecraft "com.mojang:minecraft:26.3"
-    implementation "net.fabricmc:fabric-loader:0.19.5"
+    minecraft "com.mojang:minecraft:26.4.1"
+    implementation "net.fabricmc:fabric-loader:0.20.1"
 
     implementation fabricApiCoordinate
 
     // Optional at runtime: nothing names its types unless it is installed.
-    compileOnly "maven.modrinth:distanthorizons:3.5.0-26.3"
-    compileOnly("maven.modrinth:sodium:mc26.3-0.9.4-fabric") { transitive = false }
-    compileOnly("maven.modrinth:immediatelyfast:1.17.1+26.3-fabric") { transitive = false }
+    compileOnly "maven.modrinth:distanthorizons:3.5.0-26.4.1"
+    compileOnly("maven.modrinth:sodium:mc26.4-0.9.4-fabric") { transitive = false }
+    compileOnly("maven.modrinth:immediatelyfast:1.18.1+26.4.1-fabric") { transitive = false }
 
-    // Optional Flashback 0.43.6 for 26.3; never staged or bundled.
-    compileOnly("maven.modrinth:flashback:cV1pa0YV") { transitive = false }
-    testImplementation("maven.modrinth:flashback:cV1pa0YV") { transitive = false }
-    // Optional Physics Mod 3.2.8 for 26.3 (Fabric); Pro ships the same classes.
-    compileOnly("maven.modrinth:physicsmod:jTBmURC6") { transitive = false }
+    // Optional Flashback 0.50.1 for 26.4.1; never staged or bundled.
+    compileOnly("maven.modrinth:flashback:s8it21iN") { transitive = false }
+    testImplementation("maven.modrinth:flashback:s8it21iN") { transitive = false }
+    // Optional Physics Mod 3.2.8 for 26.4.1 (Fabric); Pro ships the same classes.
+    compileOnly("maven.modrinth:physicsmod:HzTxkaTH") { transitive = false }
     // Its public API types, for the tests of the render definition's feeds.
-    testImplementation("maven.modrinth:distanthorizons:3.5.0-26.3") { transitive = false }
+    testImplementation("maven.modrinth:distanthorizons:3.5.0-26.4.1") { transitive = false }
 
     // Testing
     testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'

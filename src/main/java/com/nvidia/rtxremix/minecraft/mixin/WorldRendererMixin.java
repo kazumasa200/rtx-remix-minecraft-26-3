@@ -4,6 +4,13 @@
  */
 package com.nvidia.rtxremix.minecraft.mixin;
 
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+import org.joml.Vector4fc;
+import com.mojang.renderpearl.api.pipeline.RenderPassLayout;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import java.util.function.Supplier;
+import java.util.OptionalDouble;
+import java.util.Optional;
 import com.nvidia.rtxremix.minecraft.terrain.capture.RegionBuilderRelease;
 import com.nvidia.rtxremix.minecraft.terrain.WorldRendererTerrainAccess;
 import com.nvidia.rtxremix.minecraft.terrain.TerrainBackendProvider;
@@ -40,9 +47,7 @@ import net.minecraft.client.Options;
 import net.minecraft.client.SectionUpdateTracker;
 import net.minecraft.client.color.block.BlockColors;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.SkyRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.ViewArea;
 import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
@@ -59,11 +64,6 @@ import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.state.level.ParticlesRenderState;
 import net.minecraft.client.renderer.state.level.WeatherRenderState;
 import net.minecraft.client.renderer.WeatherEffectRenderer;
-import net.minecraft.client.renderer.texture.TextureManager;
-import net.minecraft.client.resources.model.sprite.AtlasManager;
-import net.minecraft.client.renderer.CloudRenderer;
-import net.minecraft.client.CloudStatus;
-import net.minecraft.client.renderer.oit.OitRenderPassProvider;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 import net.minecraft.client.renderer.oit.OitStage;
 import com.mojang.renderpearl.api.commands.RenderPass;
@@ -107,21 +107,6 @@ public abstract class WorldRendererMixin
     @Shadow
     @Final
     private ObjectArrayList<SectionRenderDispatcher.RenderSection> visibleSections;
-
-    @Shadow
-    private @Nullable SkyRenderer skyRenderer;
-
-    @Shadow
-    @Final
-    private TextureManager textureManager;
-
-    @Shadow
-    @Final
-    private AtlasManager atlasManager;
-
-    @Shadow
-    @Final
-    private GameRenderer gameRenderer;
 
     private ProfileScope rtxremix$profilerPhaseScope;
     private String rtxremix$profilerPhaseName;
@@ -284,13 +269,6 @@ public abstract class WorldRendererMixin
         rtxremix$frameBlockEntityCount = levelRenderState.blockEntityRenderStates.size();
         rtxremix$frameBlockBreakingCount = levelRenderState.blockBreakingRenderStates.size();
         rtxremix$transitionProfilerPhase("preamble");
-        // Vanilla makes its sky renderer in the sky pass, after the pass has returned for
-        // lava, powder snow and blindness (Sodium adds any fluid), and extracts the sky's
-        // state only through it: a session that began under water never had a sun or sky
-        // for Remix, and the whole view drew black.
-        if (skyRenderer == null) {
-            skyRenderer = new SkyRenderer(textureManager, atlasManager, gameRenderer.mainRenderTarget());
-        }
         RtxRemixMod.onLevelRenderStart();
         RtxRemixMod mod = RtxRemixMod.getInstance();
         if (mod != null && mod.getRenderer() != null) {
@@ -301,11 +279,44 @@ public abstract class WorldRendererMixin
     /**
      * The main pass's body, as the frame graph runs it: before Fabric's START_MAIN and any
      * draw of the pass, so the other mods' world draws land on transparency over the last
-     * Remix frame's depth.
+     * Remix frame's depth. The pass opens without its clears then
+     * ({@link #rtxremix$keepModOverlay}).
      */
     @Inject(method = "lambda$addMainPass$0", at = @At("HEAD"))
     private void rtxremix$prepareModOverlay(CallbackInfo ci) {
         RtxRemixMod.prepareModOverlay(levelRenderState.cameraRenderState);
+    }
+
+    /** Opens the main pass over what {@link #rtxremix$prepareModOverlay} left, not over the fog's colour. */
+    @WrapOperation(
+            method = "lambda$addMainPass$0",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lcom/mojang/renderpearl/api/commands/CommandEncoder;createRenderPass(Ljava/util/function/Supplier;Lcom/mojang/renderpearl/api/pipeline/RenderPassLayout;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Ljava/util/Optional;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Ljava/util/OptionalDouble;)Lcom/mojang/renderpearl/api/commands/RenderPass;"
+            ))
+    private RenderPass rtxremix$keepModOverlay(
+            CommandEncoder encoder,
+            Supplier<String> label,
+            RenderPassLayout layout,
+            GpuTextureView color,
+            Optional<Vector4fc> clearColor,
+            GpuTextureView depth,
+            OptionalDouble clearDepth,
+            Operation<RenderPass> original) {
+        return RtxRemixMod.isModOverlayPrepared()
+                ? original.call(encoder, label, layout, color, Optional.empty(), depth, OptionalDouble.empty())
+                : original.call(encoder, label, layout, color, clearColor, depth, clearDepth);
+    }
+
+    /**
+     * Remix draws the sky. Vanilla draws its own into the main pass, over the transparency the
+     * other mods' draws are kept on, or blits it there after the solid terrain with Improved Fog.
+     */
+    @Inject(method = "shouldRenderSky", at = @At("HEAD"), cancellable = true)
+    private void rtxremix$skipVanillaSky(CallbackInfoReturnable<Boolean> cir) {
+        if (RtxRemixMod.isRemixWorldRendering()) {
+            cir.setReturnValue(false);
+        }
     }
 
     @Inject(method = "render", at = @At("RETURN"))
@@ -366,36 +377,19 @@ public abstract class WorldRendererMixin
      * leaves nothing for a later draw to inherit.
      */
     @WrapOperation(
-            method = "executeClassicTransparency",
+            method = {"executeClassicTransparency", "executeOit"},
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/client/renderer/WeatherEffectRenderer;render(Lnet/minecraft/client/renderer/state/level/WeatherRenderState;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"
+                    target = "Lnet/minecraft/client/renderer/WeatherEffectRenderer;render(Lnet/minecraft/client/renderer/state/level/WeatherRenderState;Lcom/mojang/renderpearl/api/commands/RenderPass;Lnet/minecraft/client/renderer/oit/OitStage;)V"
             ))
     private void rtxremix$skipVanillaWeather(
             WeatherEffectRenderer weather,
             WeatherRenderState state,
             RenderPass pass,
+            @Nullable OitStage stage,
             Operation<Void> original) {
         if (!RtxRemixMod.isRemixWorldRendering()) {
-            original.call(weather, state, pass);
-        }
-    }
-
-    /** The order-independent transparency counterpart of {@link #rtxremix$skipVanillaWeather}. */
-    @WrapOperation(
-            method = "executeOit",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/renderer/WeatherEffectRenderer;renderOit(Lnet/minecraft/client/renderer/oit/OitStage;Lnet/minecraft/client/renderer/state/level/WeatherRenderState;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"
-            ))
-    private void rtxremix$skipVanillaOitWeather(
-            WeatherEffectRenderer weather,
-            OitStage stage,
-            WeatherRenderState state,
-            RenderPass pass,
-            Operation<Void> original) {
-        if (!RtxRemixMod.isRemixWorldRendering()) {
-            original.call(weather, stage, state, pass);
+            original.call(weather, state, pass, stage);
         }
     }
 
@@ -403,38 +397,10 @@ public abstract class WorldRendererMixin
      * Remix draws the clouds whenever its cloud mode is healthy; vanilla's draw would land
      * in the frame the Remix image replaces. Skipped whole like the weather draw.
      */
-    @WrapOperation(
-            method = "executeClassicTransparency",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/renderer/CloudRenderer;render(Lnet/minecraft/client/CloudStatus;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"
-            ))
-    private void rtxremix$skipVanillaClouds(
-            CloudRenderer clouds,
-            CloudStatus status,
-            RenderPass pass,
-            Operation<Void> original) {
-        if (!rtxremix$remixDrawsClouds()) {
-            original.call(clouds, status, pass);
-        }
-    }
-
-    /** The order-independent transparency counterpart of {@link #rtxremix$skipVanillaClouds}. */
-    @WrapOperation(
-            method = "executeOit",
-            at = @At(
-                    value = "INVOKE",
-                    target = "Lnet/minecraft/client/renderer/CloudRenderer;renderOit(Lnet/minecraft/client/CloudStatus;Lnet/minecraft/client/renderer/oit/OitStage;Lcom/mojang/renderpearl/api/textures/GpuTextureView;Lnet/minecraft/client/renderer/oit/OitRenderPassProvider$Parameters;)V"
-            ))
-    private void rtxremix$skipVanillaOitClouds(
-            CloudRenderer clouds,
-            CloudStatus status,
-            OitStage stage,
-            GpuTextureView depth,
-            OitRenderPassProvider.Parameters parameters,
-            Operation<Void> original) {
-        if (!rtxremix$remixDrawsClouds()) {
-            original.call(clouds, status, stage, depth, parameters);
+    @Inject(method = "shouldRenderClouds", at = @At("HEAD"), cancellable = true)
+    private void rtxremix$skipVanillaClouds(CallbackInfoReturnable<Boolean> cir) {
+        if (rtxremix$remixDrawsClouds()) {
+            cir.setReturnValue(false);
         }
     }
 

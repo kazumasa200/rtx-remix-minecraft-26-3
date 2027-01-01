@@ -8,7 +8,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.TextRenderable;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.blockentity.AbstractEndPortalRenderer;
 import net.minecraft.client.renderer.feature.TextFeatureRenderer;
@@ -73,8 +72,8 @@ final class SpecialSubmits {
      */
     boolean capturePortal(PoseStack.Pose pose, RenderType renderType,
                           SubmitNodeCollector.CustomGeometryRenderer customGeometryRenderer) {
-        if (renderType.pipeline() != RenderPipelines.END_PORTAL
-                && renderType.pipeline() != RenderPipelines.END_GATEWAY) {
+        boolean portal = renderType == RenderTypes.endPortal();
+        if (!portal && renderType != RenderTypes.endGateway()) {
             return false;
         }
         Minecraft client = Minecraft.getInstance();
@@ -85,7 +84,7 @@ final class SpecialSubmits {
                 provider.getBuffer(RenderTypes.entitySolid(AbstractEndPortalRenderer.END_SKY_LOCATION)),
                 provider.getBuffer(RenderTypes.eyes(AbstractEndPortalRenderer.END_SKY_LOCATION)),
                 provider.getBuffer(RenderTypes.eyes(AbstractEndPortalRenderer.END_PORTAL_LOCATION)),
-                time, blockOrigin, renderType.pipeline() == RenderPipelines.END_PORTAL));
+                time, blockOrigin, portal));
         return true;
     }
 

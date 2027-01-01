@@ -127,8 +127,10 @@ public final class SignTextGeometryCache {
         // SignText's formatted-line cache does not include the font or width.
         // This cache owns both, so layout starts from the unformatted messages.
         var lines = text.getMessages(layout.filtering);
-        int darkColor = AbstractSignRenderer.getDarkColor(text);
-        int color = text.hasGlowingText() ? text.getColor().getTextColor() : darkColor;
+        int darkColor = AbstractSignRenderer.DARK_TEXT_COLORS.pick(text.getColor());
+        int color = text.hasGlowingText() ? AbstractSignRenderer.BRIGHT_TEXT_COLORS.pick(text.getColor()) : darkColor;
+        // Glowing black text is outlined in vanilla's own pale colour, any other in its dark one.
+        int outlineColor = text.getColor() == DyeColor.BLACK ? 0xFFF0EBCC : darkColor;
         int midpoint = 4 * layout.lineHeight / 2;
         List<Glyph> glyphs = new ArrayList<>();
         RecordingSink sink = new RecordingSink(glyphs);
@@ -144,7 +146,7 @@ public final class SignTextGeometryCache {
             float x = -font.width(message) / 2;
             float y = line * layout.lineHeight - midpoint;
             TextGlyphCapture.prepare(font, message, x, y, false, Font.DisplayMode.POLYGON_OFFSET,
-                    color, 0, layout.outline ? darkColor : 0, sink);
+                    color, 0, layout.outline ? outlineColor : 0, sink);
         }
         return new Entry(layout, glyphs.toArray(Glyph[]::new), !obfuscated[0]);
     }

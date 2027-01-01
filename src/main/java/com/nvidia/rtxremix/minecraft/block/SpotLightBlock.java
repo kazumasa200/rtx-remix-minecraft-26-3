@@ -22,7 +22,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.DirectionalBlock;
 import net.minecraft.world.level.block.Mirror;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.sounds.BlockSoundSets;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
@@ -82,7 +82,7 @@ public abstract class SpotLightBlock extends DirectionalBlock implements Overrid
         return BlockBehaviour.Properties.of()
                 .setId(ResourceKey.create(Registries.BLOCK, id(path)))
                 .strength(3.0f)
-                .sound(SoundType.METAL)
+                .sound(BlockSoundSets.METAL)
                 .lightLevel(state -> LUMINANCE);
     }
 

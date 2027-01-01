@@ -77,20 +77,6 @@ public abstract class MouseMixin implements RemixMouseAccess {
     }
 
     /* Screen rendering derives hover state from these coordinates even without a movement event. */
-    @Inject(method = "xpos", at = @At("HEAD"), cancellable = true)
-    private void rtxremix$hideXWhileMenuOpen(CallbackInfoReturnable<Double> cir) {
-        if (RtxRemixMod.getRemixInputGate().isCaptureSessionOpen()) {
-            cir.setReturnValue(rtxremix$HIDDEN_CURSOR_COORDINATE);
-        }
-    }
-
-    @Inject(method = "ypos", at = @At("HEAD"), cancellable = true)
-    private void rtxremix$hideYWhileMenuOpen(CallbackInfoReturnable<Double> cir) {
-        if (RtxRemixMod.getRemixInputGate().isCaptureSessionOpen()) {
-            cir.setReturnValue(rtxremix$HIDDEN_CURSOR_COORDINATE);
-        }
-    }
-
     @Inject(method = "getScaledXPos(Lcom/mojang/blaze3d/platform/Window;)D", at = @At("HEAD"), cancellable = true)
     private void rtxremix$hideScaledXWhileMenuOpen(Window window, CallbackInfoReturnable<Double> cir) {
         if (RtxRemixMod.getRemixInputGate().isCaptureSessionOpen()) {

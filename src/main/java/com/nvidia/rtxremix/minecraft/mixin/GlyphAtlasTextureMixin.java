@@ -11,11 +11,14 @@ import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.nvidia.rtxremix.minecraft.texture.GlyphPageMirror;
 import com.nvidia.rtxremix.minecraft.texture.DynamicTextureCache;
 import net.minecraft.client.gui.font.FontTexture;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureResources;
+import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.Inject;
 
 /**
  * Gives every glyph atlas page a {@link GlyphPageMirror} and brackets each glyph upload
@@ -29,29 +32,25 @@ import org.spongepowered.asm.mixin.injection.At;
  * ({@code CommandEncoderGlyphMirrorMixin}).
  */
 @Mixin(FontTexture.class)
-public abstract class GlyphAtlasTextureMixin implements GlyphPageMirror.Owner {
+public abstract class GlyphAtlasTextureMixin {
 
     @Shadow @Final private boolean colored;
 
+    @Shadow @Final private TextureResources texture;
+    @Shadow @Final private Identifier textureId;
+
     private GlyphPageMirror rtxremix$mirror;
 
-    @Override
-    public GlyphPageMirror rtxremix$glyphPageMirror() {
-        // Created on first use: hasColor is assigned by the constructor, so a field
-        // initialiser could not read it.
-        if (rtxremix$mirror == null) {
-            GpuTexture texture = ((AbstractTexture) (Object) this).getTexture();
-            rtxremix$mirror = new GlyphPageMirror(texture.getWidth(0), texture.getHeight(0), !colored);
-        }
-        return rtxremix$mirror;
+    @Inject(method = "<init>", at = @At("RETURN"))
+    private void rtxremix$mirrorPage(CallbackInfo ci) {
+        GpuTexture page = texture.texture();
+        rtxremix$mirror = new GlyphPageMirror(page.getWidth(0), page.getHeight(0), !colored);
+        DynamicTextureCache.onRegisterGlyphPage(textureId, page, rtxremix$mirror);
     }
 
-    @Override
-    public void rtxremix$releaseGlyphPageMirror() {
-        if (rtxremix$mirror != null) {
-            DynamicTextureCache.onReleaseGlyphPage((AbstractTexture) (Object) this, rtxremix$mirror);
-            rtxremix$mirror = null;
-        }
+    @Inject(method = "close", at = @At("HEAD"))
+    private void rtxremix$releasePage(CallbackInfo ci) {
+        DynamicTextureCache.onReleaseGlyphPage(texture.texture(), rtxremix$mirror);
     }
 
     @WrapOperation(
@@ -60,7 +59,7 @@ public abstract class GlyphAtlasTextureMixin implements GlyphPageMirror.Owner {
     )
     private void rtxremix$mirrorGlyphUpload(GlyphBitmap glyph, int x, int y, GpuTexture texture,
                                             Operation<Void> original) {
-        GlyphPageMirror.beginUpload(rtxremix$glyphPageMirror());
+        GlyphPageMirror.beginUpload(rtxremix$mirror);
         try {
             original.call(glyph, x, y, texture);
         } finally {

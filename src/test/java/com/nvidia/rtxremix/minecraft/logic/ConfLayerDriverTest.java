@@ -321,8 +321,8 @@ class ConfLayerDriverTest {
         // 1 water + 2 orthographic view and camera + 3 view-distance controllers + 1 volumetric
         // settling controller + 2 weather + 1 lightning + 4 time profiles. Optional
         // biome and zone rows are discovered from disk.
-        assertEquals(67, ConfLayerDriver.vanillaBiomeNames().size(),
-                "vanilla 26.3 biome count (Biomes)");
+        assertEquals(68, ConfLayerDriver.vanillaBiomeNames().size(),
+                "vanilla 26.4.1 biome count (Biomes)");
         assertEquals(14, ConfLayerDriver.STATIC_LAYER_TABLE.size());
         Set<String> names = new HashSet<>();
         Set<String> paths = new HashSet<>();

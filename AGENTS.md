@@ -4,15 +4,17 @@ Context for AI coding agents working in this repository.
 
 ## Project Overview
 
-`rtx-remix-minecraft` is a Fabric mod that renders Minecraft 26.3 through
+`rtx-remix-minecraft` is a Fabric mod that renders Minecraft 26.4.1 through
 NVIDIA RTX Remix. It captures terrain, entities, particles, sky, and clouds from
 the client and submits them to the Remix runtime as a path-traced scene. The
 Java facade and JNI bridge are tracked under `rtxremix-java/`; the native
 runtime and the Remix C API come from dxvk-remix. A change often spans all
 three layers.
 
-This branch (`26.3`) is a fork that ports the upstream 1.21.1 mod to Minecraft
-26.3 and adds its own rendering features. `PORTING.md` (Japanese) records what
+This is a fork that ports the upstream 1.21.1 mod to Minecraft 26 and adds its
+own rendering features. Its main line is the branch `26.3`; this branch (`26.4`)
+carries it to Minecraft 26.4.1. Changes that are not about 26.4.1 land on `26.3`
+and are merged into this branch, never the other way. `PORTING.md` (Japanese) records what
 the port changed and why, feature by feature. It is ignored by git because it
 holds machine-local paths, so it exists only in the maintainer's checkout.
 
@@ -38,7 +40,7 @@ subdirectory may carry its own `AGENTS.md`; read the nearest one as well.
 
 Mixin class names keep their 1.21.1 names so the fork diffs cleanly against
 upstream: `WorldRendererMixin` targets `LevelRenderer`, for example. Comments
-and guides use the 26.3 vanilla class names.
+and guides use the 26.4.1 vanilla class names.
 
 ## Build, Run, Package, Test
 
@@ -115,17 +117,17 @@ level with a ceiling builds nothing: no sky light reaches its air, and its reads
 waited minutes on Distant Horizons' generation. A stop interrupts the reads in
 flight for the same reason.
 
-Sodium 0.9.4 for 26.3 is compile-only and never bundled, and 0.9.2 to 0.9.4 are
+Sodium 0.9.4 for 26.4.1 is compile-only and never bundled, and 0.9.2 to 0.9.4 are
 supported: every member the mixins name is declared alike in all three. Its conditional
 `rtx-remix-renderer.sodium.mixins.json` adapts section jobs under
 `terrain/sodium/`; without Sodium the vanilla capture path remains active.
 Loader metadata restricts the tested API versions. The animation eligibility
 override and accessor are installed only by the optional Sodium configuration.
 
-ImmediatelyFast 1.17.1+26.3 is compile-only and never bundled. Its conditional
+ImmediatelyFast 1.18.1+26.4.1 is compile-only and never bundled. Its conditional
 mixins and helpers are under `compat/immediatelyfast/`; see
 [ImmediatelyFast Compatibility](docs/IMMEDIATELYFAST.md).
-The plugin applies map/sign hooks only to 1.17.1 (including build metadata).
+The plugin applies map/sign hooks only to 1.18.1 (including build metadata).
 Other versions warn and skip those hooks; their rendering is unsupported.
 Shared glyph-page mirroring stays active, and no ImmediatelyFast option is
 changed. Version selection happens at startup, never per frame.
@@ -146,7 +148,7 @@ Remix image, terrain and hand included, so its draw is cancelled then
 (`compat/betterend/`, `rtx-remix-renderer.betterend.mixins.json`, named by
 string with `require = 0`). The End then shows this mod's own sky (#49).
 
-Physics Mod 3.2.8 for 26.3 is compile-only and never bundled; Physics Mod Pro
+Physics Mod 3.2.8 for 26.4.1 is compile-only and never bundled; Physics Mod Pro
 reports the same version and ships the same renderer classes. Its conditional
 `rtx-remix-renderer.physicsmod.mixins.json` applies only to 3.2.8
 (`PhysicsModMixinPlugin`); another version warns and draws its bodies itself.
@@ -229,7 +231,7 @@ is set there.
 
 Baseline LabPBR textures live in `src/main/resources/assets/` and load as the
 mod's own resource pack, `rtx-remix-renderer`, below user packs: Fabric API for
-26.3 lists each mod's resources as a pack of its own, and the `fabric` id the
+26.4.1 lists each mod's resources as a pack of its own, and the `fabric` id the
 tools still write into `options.txt` no longer exists, so the game drops it with a
 warning at launch. Development setup, `rtx install`,
 and the release installer use `packaging/migrate_resource_packs.ps1` to remove
@@ -249,7 +251,7 @@ exists has no base for the sprite source to find, and SPBR 22.5 ships eighteen.
 
 **Orchestration.** `RtxRemixMod` is the Fabric entrypoint: lifecycle hooks, key
 bindings, and the `/rtx` command tree. `RemixRenderer` is the render thread's
-bridge into Remix and owns the frame. Minecraft 26.3 renders a level in two
+bridge into Remix and owns the frame. Minecraft 26.4.1 renders a level in two
 halves, extraction into render states and submission to a
 `SubmitNodeCollector`; Remix captures from the extracted states and replaces
 the submits it renders itself (see
@@ -257,8 +259,8 @@ the submits it renders itself (see
 Other mods draw into the main target during the level render, through Fabric's
 `LevelRenderEvents` or at the return of `LevelRenderer.render` (Litematica,
 MiniHUD, Axiom), and the opaque Remix image covered them: `ModOverlayLayer`
-clears the main target's colour to transparent at the main pass's start and
-gives it the last Remix frame's depth, keeps the colour once the level render
+clears the main target's colour to transparent at the main pass's start, gives it
+the last Remix frame's depth and has the pass open without its own clears, keeps the colour once the level render
 returns, and lays it over the image after the lens and weather. Vanilla's block
 outline is cancelled while RTX is on, since Remix draws its own. A frame that fails
 before its Submit composites nothing (`renderAndSubmitFrame` returns false): the
@@ -355,10 +357,7 @@ texture, glint; the distant sun light gives up the same share. `SkyLayers`
 draws cirrus and aurora, `SkyRenderer` the stars and celestial bodies, in the
 sky matte, which `rtx.skyForceHDR` keeps scene-linear; `SkyLook` holds the sky
 appearance settings. `SkyFrame` reads the sky state vanilla extracts, which it
-extracts only through its own `SkyRenderer`; vanilla makes that renderer in a
-sky pass that lava, powder snow, blindness and, with Sodium, any fluid skip, so
-`WorldRendererMixin` makes it at the head of the level render, or a session
-begun under water had no sun or sky for Remix.
+extracts only through its own `SkyRenderer`, made in the first level render.
 A dimension type that shows the overworld's sky but names no timeline that turns
 the sun keeps its sun, moon and sky where its attributes put them, as some mods'
 dimensions do. Clockless Time (Lighting page, Sky) lays the overworld's timelines
@@ -746,11 +745,15 @@ layout jointly identify cache entries; cache-hit lookup reuses a probe whose
 miss key is snapshotted before reentrant font preparation. `TextGlyphCapture`
 owns preparation and emission for both cached and ordinary text.
 An entity layer's texture is read from its pack file, or from the snapshot taken
-when a `DynamicTexture` uploads; a texture with neither, which another mod keeps
-its own way (a Figura avatar's lives in a `SimpleTexture` with no file behind
-it), is read back from the GPU once, when a material first needs it, and again
-after anything writes to that GPU texture (`GpuTextureReadback`,
-`CommandEncoderGlyphMirrorMixin`). Its layers had no material and were dropped.
+when a whole image is written to a texture code registered
+(`DynamicTextureCache`, `TextureManagerMixin`, `NativeImageMixin`), as a map's is.
+Textures are followed by their `GpuTexture`, since 26.4 has no texture classes, only
+handles. One with neither, a downloaded skin, whose image is in before it is
+registered, or a texture another mod keeps its own way, is read back from the GPU
+once, when a material first needs it, and again after anything writes to that GPU
+texture (`GpuTextureReadback`, `CommandEncoderGlyphMirrorMixin`). The texture
+manager holds no handle for an external texture until something draws with it, which
+nothing does while Remix draws the player, so the readback asks its provider.
 `BlockTextureManager` keeps only mostly translucent
 sprites translucent; doors, flowers and the like become cutout. Only terrain
 whose sprite has texels in the emissive atlas takes an atlas material that
@@ -798,8 +801,8 @@ changes, so an edge creeps rather than jumps. The Puddles in Dry Weather setting
 holds the wetness at soaked without rain (#24).
 `RemixWeatherRenderer` redraws vanilla's rain and snow over the Remix image,
 occluded through the interop depth texture; rain refracts a copy of the main
-target as the lens left it, since it draws opaquely. Vanilla's own weather and
-cloud draws are skipped. While RTX is on, one leaf-topped rain column in four,
+target as the lens left it, since it draws opaquely. Vanilla's own sky,
+weather and cloud draws are skipped; 26.4 draws its sky in the main pass. While RTX is on, one leaf-topped rain column in four,
 picked by position, falls on through the canopy to the ground
 (`RainThroughLeaves`, `WeatherEffectRendererMixin`): vanilla stops every column at
 the leaves, and no rain fell under a tree.
@@ -1231,7 +1234,7 @@ diluting the sampler's candidate pool.
   (`ChunkSectionsToRenderMixin`, `WorldRendererMixin`). Raw GL calls outside
   renderpearl save and restore what they change.
 - Every texture the mod deletes goes through `GlTextures.delete`, which deletes it
-  through `GlStateManager`: renderpearl skips a bind of the name it remembers on a
+  through Minecraft's `GlStateManager` (`GlState`): renderpearl skips a bind of the name it remembers on a
   unit and forgets a name only in its own delete, and GL hands freed names out
   again, so after a raw delete a recreated texture was never bound. A resize
   recreates the shared Remix images under their old names, and the lens lost its
@@ -1351,7 +1354,7 @@ diluting the sampler's candidate pool.
 - [Getting Started](docs/GETTING_STARTED.md): runtime staging, initialization
   failures, debug views, and worktree setup. Debug-view indices belong to the
   matching dxvk-remix source, not this repository.
-- `PORTING.md` (local, untracked): what the 26.3 port changed, the fork's own
+- `PORTING.md` (local, untracked): what the 26.4.1 port changed, the fork's own
   features, and what the runtime was found to do (Japanese).
 
 ## Integrated JNI Wrapper

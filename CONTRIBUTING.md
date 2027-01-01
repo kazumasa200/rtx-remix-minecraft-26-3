@@ -192,7 +192,7 @@ A `HEAD` cancel, `@Redirect`, or `@WrapOperation` that skips render work must
 leave what its caller expects. Disassemble both ends of the target with
 `javap -p -c` before changing it.
 
-Minecraft 26.3 renders a level in two halves. Extraction fills render states
+Minecraft 26.4.1 renders a level in two halves. Extraction fills render states
 such as `LevelRenderState`, `EntityRenderState`, and `BlockEntityRenderState`
 from the world; submission turns them into nodes on a `SubmitNodeCollector`,
 which `FeatureRenderDispatcher` draws inside the frame graph's passes. Remix
@@ -209,7 +209,7 @@ skip it whole, as `ChunkSectionsToRenderMixin` does, never only its draws.
 Code that steps outside renderpearl to make raw GL calls saves and restores
 what it changes, as `AtmosphericSkyGenerator` does with `GL_CURRENT_PROGRAM`.
 
-A pure read or early-return guard needs no replay. In Minecraft 26.3,
+A pure read or early-return guard needs no replay. In Minecraft 26.4.1,
 `LevelRenderer.submitBlockOutline` returns when the level state holds no
 outline. Check the pinned Minecraft version rather than treating such examples
 as permanent contracts.
@@ -223,7 +223,7 @@ can hide a real render-thread saving.
 
 ### Reading Vanilla Bytecode
 
-Minecraft 26.3 ships unobfuscated, so the merged JAR Loom already caches
+Minecraft 26.4.1 ships unobfuscated, so the merged JAR Loom already caches
 carries Mojang's own names and is enough for `javap`; generating all
 decompiled sources is not necessary. Select the cache directory for the
 `minecraft` coordinate in `build.gradle`. Old versions remain in the cache
@@ -233,7 +233,7 @@ For the currently pinned version, a Git Bash example is:
 
 ```bash
 merged=~/.gradle/caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged-deobf
-version=26.3
+version=26.4.1
 javap -p -c -classpath "$merged/$version/minecraft-merged-deobf-$version.jar" com.mojang.blaze3d.vertex.VertexConsumer
 ```
 

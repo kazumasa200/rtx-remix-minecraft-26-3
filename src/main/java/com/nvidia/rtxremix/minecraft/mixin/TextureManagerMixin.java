@@ -1,14 +1,13 @@
 /*
- * SPDX-FileCopyrightText: Copyright (c) 2024-2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
+ * SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
  * SPDX-License-Identifier: Apache-2.0
  */
 package com.nvidia.rtxremix.minecraft.mixin;
 
 import com.nvidia.rtxremix.minecraft.texture.DynamicTextureCache;
-import com.nvidia.rtxremix.minecraft.texture.GlyphPageMirror;
-import net.minecraft.client.renderer.texture.AbstractTexture;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
 import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.client.renderer.texture.TextureProvider;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -16,30 +15,17 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Intercepts {@link TextureManager#register} to track dynamic textures
- * for pixel capture across every upload.
- *
- * <p>Handles two texture types:
- * <ul>
- *   <li>{@link DynamicTexture}: if the image is already available at
- *       registration time, pixels are captured immediately; the texture remains
- *       tracked for later mutable uploads such as maps. Downloaded skins
- *       arrive as already-uploaded dynamic textures.</li>
- *   <li>Font glyph pages, which {@code GlyphAtlasTextureMixin} gives a
- *       {@link GlyphPageMirror}: the mirror is registered under the page's id so the
- *       submitter reads it like any other dynamic texture. {@code FontStorage}
- *       registers a page before uploading its first glyph.</li>
- * </ul>
+ * Notes the id of every texture made by code rather than loaded from a pack, so that what is
+ * written to it later can be captured ({@code NativeImageMixin}). Such a texture is registered as
+ * an {@link ExternalTextureProvider} around its handle: maps, skins, server icons, atlases and the
+ * font's glyph pages, which {@code GlyphAtlasTextureMixin} registers again with their mirror.
  */
 @Mixin(TextureManager.class)
 public class TextureManagerMixin {
-
-    @Inject(method = "register(Lnet/minecraft/resources/Identifier;Lnet/minecraft/client/renderer/texture/AbstractTexture;)V", at = @At("HEAD"))
-    private void rtxremix$onRegisterTexture(Identifier id, AbstractTexture texture, CallbackInfo ci) {
-        if (texture instanceof DynamicTexture nib) {
-            DynamicTextureCache.onRegisterTexture(id, texture, nib.getPixels());
-        } else if (texture instanceof GlyphPageMirror.Owner page) {
-            DynamicTextureCache.onRegisterGlyphPage(id, texture, page.rtxremix$glyphPageMirror());
+    @Inject(method = "registerProvider", at = @At("HEAD"))
+    private void rtxremix$onRegisterTexture(Identifier id, TextureProvider<?, ?> provider, CallbackInfo ci) {
+        if (provider instanceof ExternalTextureProvider external) {
+            DynamicTextureCache.onRegisterTexture(id, external.missingState().handle().textureView().texture());
         }
     }
 }

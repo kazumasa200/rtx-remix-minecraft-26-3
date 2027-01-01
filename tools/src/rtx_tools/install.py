@@ -114,7 +114,7 @@ def install_development_build(project_dir: Path, *, game_dir: Path | None = None
     shutil.copy2(mod_jar, mods / "rtx-remix-renderer.jar")
     if not any(mods.glob("fabric-api-*.jar")):
         print(f"WARNING: no fabric-api jar in {mods}.")
-        print("         The mod requires fabric-api >=0.165.0+26.3 (https://modrinth.com/mod/fabric-api).")
+        print("         The mod requires fabric-api >=0.170.1+26.4.1 (https://modrinth.com/mod/fabric-api).")
 
     _stage_runtime(source, bridge, game_dir / "remix-sdk", selected_arch)
     packaging = project_dir / "packaging"

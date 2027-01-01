@@ -55,7 +55,7 @@ class RemixRendererCameraFrameTest {
                 new RemixException("medium failed"), new IllegalStateException("medium failed")}) {
             Camera camera = new Camera() {
                 @Override
-                public FogType getFluidInCamera() {
+                public FogType getFogType() {
                     throw error;
                 }
             };

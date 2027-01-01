@@ -15,7 +15,8 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureHandle;
 import net.minecraft.resources.Identifier;
 import org.jspecify.annotations.Nullable;
 import org.lwjgl.opengl.GL45C;
@@ -24,11 +25,11 @@ import org.lwjgl.system.MemoryUtil;
 /**
  * The pixels of a registered texture that has none on the CPU side, read back from the GPU.
  *
- * <p>A texture reaches Remix as pixels. A pack's file is read from the pack and a
- * {@code DynamicTexture} is snapshotted when it uploads ({@link DynamicTextureCache}), but a
- * mod may keep a texture anywhere: Figura's avatars live in a {@code SimpleTexture} with no
- * file behind it, and layers drawn with one had no material. Whatever the texture's class,
- * its pixels are on the GPU, so that is where they are read, once, when a material first
+ * <p>A texture reaches Remix as pixels. A pack's file is read from the pack and a texture
+ * written once it is registered is snapshotted as it uploads ({@link DynamicTextureCache}), but a
+ * downloaded skin is registered with its pixels already in, and a mod may keep a texture any way
+ * it likes: layers drawn with such a one had no material. Whatever made the texture, its
+ * pixels are on the GPU, so that is where they are read, once, when a material first
  * needs them; a later write to the same GPU texture marks the copy stale
  * ({@code CommandEncoderGlyphMirrorMixin}) and the next reader takes a fresh one.
  *
@@ -45,6 +46,20 @@ public final class GpuTextureReadback {
     private static final Map<Identifier, DynamicTextureCache.Pixels> PIXELS = new HashMap<>();
 
     private GpuTextureReadback() {
+    }
+
+    /**
+     * The handle registered under {@code id}, or null while there is none. The texture manager takes
+     * an external texture's handle only when something draws with it, and a player Remix draws in
+     * vanilla's place never was: its skin had no handle yet, and its body no material.
+     */
+    private static @Nullable TextureHandle registered(Identifier id) {
+        var entry = ((TextureManagerAccessor) Minecraft.getInstance().getTextureManager()).rtxremix$byPath().get(id);
+        if (entry == null) {
+            return null;
+        }
+        return entry.current == null && entry.provider instanceof ExternalTextureProvider external
+                ? external.missingState().handle() : entry.current;
     }
 
     /** Called for every write to a GPU texture; cheap unless that texture has been read back. */
@@ -69,17 +84,11 @@ public final class GpuTextureReadback {
 
     /** Reads the texture registered under {@code id} from the GPU, or returns null if it cannot be read. */
     public static DynamicTextureCache.@Nullable Pixels read(Identifier id) {
-        AbstractTexture texture = ((TextureManagerAccessor) Minecraft.getInstance().getTextureManager())
-                .rtxremix$byPath().get(id);
+        TextureHandle texture = registered(id);
         if (texture == null) {
             return forget(id);
         }
-        GpuTexture gpu;
-        try {
-            gpu = texture.getTexture();
-        } catch (IllegalStateException notLoaded) {
-            return forget(id);
-        }
+        GpuTexture gpu = texture.textureView().texture();
         if (!(gpu instanceof GlTexture gl) || gpu.isClosed() || gpu.getFormat() != GpuFormat.RGBA8_UNORM) {
             return forget(id);
         }

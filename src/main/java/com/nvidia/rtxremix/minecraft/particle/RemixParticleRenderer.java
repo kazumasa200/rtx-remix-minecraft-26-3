@@ -622,10 +622,10 @@ public class RemixParticleRenderer {
 
     /** Packs RGBA floats into D3DCOLOR (ARGB) uint32 matching Remix's native vertex format. */
     private static int packColor(float r, float g, float b, float a) {
-        int ri = (int) (Mth.clamp(r, 0f, 1f) * 255f) & 0xFF;
-        int gi = (int) (Mth.clamp(g, 0f, 1f) * 255f) & 0xFF;
-        int bi = (int) (Mth.clamp(b, 0f, 1f) * 255f) & 0xFF;
-        int ai = (int) (Mth.clamp(a, 0f, 1f) * 255f) & 0xFF;
+        int ri = (int) (Math.clamp(r, 0f, 1f) * 255f) & 0xFF;
+        int gi = (int) (Math.clamp(g, 0f, 1f) * 255f) & 0xFF;
+        int bi = (int) (Math.clamp(b, 0f, 1f) * 255f) & 0xFF;
+        int ai = (int) (Math.clamp(a, 0f, 1f) * 255f) & 0xFF;
         return (ai << 24) | (ri << 16) | (gi << 8) | bi;
     }
 

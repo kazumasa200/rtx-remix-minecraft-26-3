@@ -29,7 +29,7 @@ public abstract class MapRendererMixin {
         return texture;
     }
 
-    @WrapMethod(method = "render")
+    @WrapMethod(method = "submit")
     private void rtxremix$captureSourceMap(MapRenderState state, PoseStack pose, SubmitNodeCollector collector,
                                          boolean showOnlyFrame, int lightCoords, Operation<Void> original) {
         Identifier source = ((MapTextureSource) state).rtxremix$sourceMapTexture();

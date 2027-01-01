@@ -6,7 +6,6 @@ package com.nvidia.rtxremix.minecraft.gl;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.backend.opengl.GlStateManager;
 import com.mojang.renderpearl.backend.opengl.GlTexture;
 import net.minecraft.client.Minecraft;
 import org.lwjgl.opengl.GL45C;
@@ -84,7 +83,7 @@ public class TextureOverlay {
         // Opaque: the Remix image replaces vanilla's output rather than blending
         // with it, and it neither tests nor writes depth. A fresh Vulkan write is
         // stored top to bottom. The private copy is the main target's own picture.
-        GlStateManager._disableScissorTest();
+        GlState.manager()._disableScissorTest();
         bindTarget(glColor.glId());
         if (decision.source() == CompositeHold.Source.LAST_WORLD
                 && holdsWorld(mainTarget.width, mainTarget.height)) {
@@ -116,7 +115,7 @@ public class TextureOverlay {
             return;
         }
         bindSource(glColor.glId());
-        GlStateManager._disableScissorTest();
+        GlState.manager()._disableScissorTest();
         GL45C.glBlitNamedFramebuffer(
                 sourceFbo,
                 lastWorldFbo,

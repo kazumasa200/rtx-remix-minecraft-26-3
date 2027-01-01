@@ -140,9 +140,9 @@ $script:PRISM_INSTANCE_LEGACY_NAMES = @(
 )
 $script:PRISM_PORTABLE_DIR   = Join-Path $env:LOCALAPPDATA 'RtxRemixMinecraft\PrismLauncher'
 $script:MANAGED_JDK_DIR      = Join-Path $env:LOCALAPPDATA 'RtxRemixMinecraft\jdk-25'
-$script:FABRIC_API_VERSION   = '0.165.0+26.3'
-$script:FABRIC_LOADER_VER    = '0.19.5'
-$script:MC_VERSION           = '26.3'
+$script:FABRIC_API_VERSION   = '0.170.1+26.4.1'
+$script:FABRIC_LOADER_VER    = '0.20.1'
+$script:MC_VERSION           = '26.4.1'
 # The Java major Minecraft $MC_VERSION runs on (javaVersion in Mojang's
 # version metadata, compatibleJavaMajors in Prism's).
 $script:JAVA_MAJOR           = 25
@@ -2383,7 +2383,7 @@ function Set-MsLauncherProfileName {
     $profileObj = $json.profiles.$key
     $currentName = if ($profileObj.PSObject.Properties['name']) { $profileObj.name } else { '' }
     $defaults = @(
-        $key                                              # Fabric installer default (e.g. 'fabric-loader-26.3')
+        $key                                              # Fabric installer default (e.g. 'fabric-loader-26.4.1')
         ''                                                # empty name
         'fabric-loader'                                   # legacy Fabric installer default
         "fabric-loader-$($script:FABRIC_LOADER_VER)-$($script:MC_VERSION)"  # older loader-included key

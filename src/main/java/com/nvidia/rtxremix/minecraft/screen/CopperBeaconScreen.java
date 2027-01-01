@@ -22,7 +22,7 @@ import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -61,6 +61,8 @@ public final class CopperBeaconScreen extends AbstractContainerScreen<CopperBeac
         // articulated beacon remains visible while its controls are adjusted.
         if (width >= imageWidth + 16) {
             leftPos = 8;
+            // super.init placed the slots for a centred screen.
+            updateSlotWidgets();
         }
         buildControls();
     }
@@ -290,12 +292,12 @@ public final class CopperBeaconScreen extends AbstractContainerScreen<CopperBeac
 
     @Override
     public void extractBackground(
-            GuiGraphicsExtractor context, int mouseX, int mouseY, float delta) {
-        super.extractBackground(context, mouseX, mouseY, delta);
+            GuiGraphicsExtractor context) {
+        super.extractBackground(context);
         context.outline(leftPos, topPos, imageWidth, imageHeight, 0xFF8B8B8B);
         for (var slot : menu.slots) {
             context.blitSprite(
-                    RenderPipelines.GUI_TEXTURED,
+                    GuiPipeline.TEXTURED,
                     SLOT_TEXTURE,
                     leftPos + slot.x - 1,
                     topPos + slot.y - 1,
@@ -305,7 +307,7 @@ public final class CopperBeaconScreen extends AbstractContainerScreen<CopperBeac
     }
 
     @Override
-    protected void extractLabels(GuiGraphicsExtractor context, int mouseX, int mouseY) {
+    protected void extractLabels(GuiGraphicsExtractor context) {
         context.text(
                 font,
                 title,

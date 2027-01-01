@@ -4,6 +4,8 @@
  */
 package com.nvidia.rtxremix.minecraft.entity;
 
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.client.core.registries.ClientRegistries;
 import com.nvidia.rtxremix.minecraft.light.HeldLightState;
 import com.nvidia.rtxremix.minecraft.particle.ParticleTint;
 import net.minecraft.client.Minecraft;
@@ -24,7 +26,6 @@ import net.minecraft.world.item.ItemStack;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.nvidia.rtxremix.minecraft.RtxRemixMod;
-import com.nvidia.rtxremix.minecraft.mixin.ParticleManagerAccessor;
 import com.nvidia.rtxremix.minecraft.mixin.ParticleResourcesAccessor;
 import org.joml.Matrix4f;
 import org.joml.Quaternionfc;
@@ -114,8 +115,8 @@ public final class HeldItemEffectsRenderer {
 
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return;
-        SpriteSet flameSprites = spriteProvider(client, flameParticle);
-        SpriteSet smokeSprites = spriteProvider(client, ParticleTypes.SMOKE);
+        SpriteSet flameSprites = spriteProvider(flameParticle);
+        SpriteSet smokeSprites = spriteProvider(ParticleTypes.SMOKE);
         if (flameSprites == null || smokeSprites == null) return;
 
         Quaternionfc facing = client.gameRenderer.mainCamera().rotation();
@@ -161,11 +162,9 @@ public final class HeldItemEffectsRenderer {
         matrices.popPose();
     }
 
-    private static SpriteSet spriteProvider(Minecraft client, ParticleType<?> particle) {
-        Object provider = ((ParticleResourcesAccessor) ((ParticleManagerAccessor) client.particleEngine)
-                .rtxremix$resources())
-                .rtxremix$spriteSets()
-                .get(BuiltInRegistries.PARTICLE_TYPE.getKey(particle));
+    private static SpriteSet spriteProvider(ParticleType<?> particle) {
+        Object provider = ParticleResourcesAccessor.rtxremix$spriteSets().get(ResourceKey.create(
+                ClientRegistries.PARTICLE_PROVIDER, BuiltInRegistries.PARTICLE_TYPE.getKey(particle)));
         return provider instanceof SpriteSet spriteProvider ? spriteProvider : null;
     }
 

@@ -4,6 +4,10 @@
  */
 package com.nvidia.rtxremix.minecraft;
 
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.Registry;
+import net.minecraft.client.core.registries.BuiltInClientRegistries;
 import com.nvidia.rtxremix.minecraft.asset.SceneSpace;
 import com.nvidia.rtxremix.minecraft.weather.RemixWeatherRenderer;
 import com.nvidia.rtxremix.minecraft.texture.BlockTextureManager;
@@ -85,7 +89,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.gui.screens.options.OptionsScreen;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.blockentity.BlockEntityRenderers;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -355,9 +358,14 @@ public class RtxRemixMod implements ClientModInitializer {
         ModelLayerRegistry.registerModelLayer(
                 CopperBeaconBlockEntityRenderer.LENS_MODEL_LAYER,
                 CopperBeaconBlockEntityRenderer::getLensTexturedModelData);
-        BlockEntityRenderers.register(
-                CopperBeaconBlockEntity.TYPE, CopperBeaconBlockEntityRenderer::new);
-        MenuScreens.register(CopperBeaconScreenHandler.TYPE, CopperBeaconScreen::new);
+        BlockEntityRendererProvider<CopperBeaconBlockEntity, CopperBeaconBlockEntityRenderer.State>
+                beaconRenderer = CopperBeaconBlockEntityRenderer::new;
+        Registry.register(BuiltInClientRegistries.BLOCK_ENTITY_RENDERER,
+                BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(CopperBeaconBlockEntity.TYPE), beaconRenderer);
+        MenuScreens.ScreenConstructor<CopperBeaconScreenHandler, CopperBeaconScreen> beaconScreen =
+                CopperBeaconScreen::new;
+        Registry.register(BuiltInClientRegistries.MENU_SCREEN,
+                BuiltInRegistries.MENU.getKey(CopperBeaconScreenHandler.TYPE), beaconScreen);
         LOGGER.info("========================================");
         LOGGER.info("RTX Remix Renderer v{} initializing...", getModVersion());
         LOGGER.info("========================================");
@@ -736,6 +744,12 @@ public class RtxRemixMod implements ClientModInitializer {
         } catch (RuntimeException e) {
             LOGGER.error("Failed to prepare the mod overlay layer", e);
         }
+    }
+
+    /** Whether the main pass's targets hold what {@link #prepareModOverlay} put there this frame. */
+    public static boolean isModOverlayPrepared() {
+        RtxRemixMod mod = instance;
+        return mod != null && mod.modOverlay.isPrepared();
     }
 
     /** Keeps the other mods' world draws. Called when the level render has returned. */

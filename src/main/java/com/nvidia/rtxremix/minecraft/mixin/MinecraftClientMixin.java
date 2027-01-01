@@ -390,7 +390,7 @@ public abstract class MinecraftClientMixin {
         method = "runTick",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/texture/TextureManager;tick()V"
+            target = "Lnet/minecraft/client/resources/model/sprite/AtlasManager;tick()V"
         ),
         require = 0
     )
@@ -402,7 +402,7 @@ public abstract class MinecraftClientMixin {
         method = "runTick",
         at = @At(
             value = "INVOKE",
-            target = "Lnet/minecraft/client/renderer/texture/TextureManager;tick()V",
+            target = "Lnet/minecraft/client/resources/model/sprite/AtlasManager;tick()V",
             shift = At.Shift.AFTER
         ),
         require = 0

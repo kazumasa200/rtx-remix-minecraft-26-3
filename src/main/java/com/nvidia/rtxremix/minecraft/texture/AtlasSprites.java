@@ -4,6 +4,11 @@
  */
 package com.nvidia.rtxremix.minecraft.texture;
 
+import org.jspecify.annotations.Nullable;
+import net.minecraft.resources.Identifier;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import java.util.Map;
+import java.util.HashMap;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 
 import java.util.ArrayList;
@@ -18,6 +23,18 @@ import java.util.List;
  * instead, so its texels line up with the sprite's UVs.
  */
 public final class AtlasSprites {
+    /** Every atlas by its texture id, a mod's own included; the texture manager only knows its handle. */
+    private static final Map<Identifier, TextureAtlas> ATLASES = new HashMap<>();
+
+    /** Called as an atlas uploads ({@code SpriteAtlasTextureMixin}). Render thread only. */
+    public static void uploaded(Identifier id, TextureAtlas atlas) {
+        ATLASES.put(id, atlas);
+    }
+
+    /** The atlas last uploaded under a texture id, or null before its first upload. */
+    public static @Nullable TextureAtlas atlas(Identifier id) {
+        return ATLASES.get(id);
+    }
 
     /** Atlas column of the sprite's first texel. */
     public static int contentX(TextureAtlasSprite sprite) {

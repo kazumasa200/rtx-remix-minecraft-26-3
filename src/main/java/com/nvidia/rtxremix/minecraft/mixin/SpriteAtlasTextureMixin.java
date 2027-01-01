@@ -5,6 +5,7 @@
 package com.nvidia.rtxremix.minecraft.mixin;
 
 import com.nvidia.rtxremix.minecraft.texture.AtlasAnimationForwarder;
+import com.nvidia.rtxremix.minecraft.texture.AtlasSprites;
 import com.nvidia.rtxremix.minecraft.texture.BlockTextureManager;
 import java.util.List;
 import net.minecraft.client.renderer.texture.SpriteContents;
@@ -55,6 +56,7 @@ public abstract class SpriteAtlasTextureMixin {
 
     @Inject(method = "upload", at = @At("RETURN"))
     private void rtxremix$onAtlasUploaded(SpriteLoader.Preparations stitchResult, CallbackInfo ci) {
+        AtlasSprites.uploaded(location, (TextureAtlas) (Object) this);
         RemixEntitySubmitter.onMinecraftAtlasUploaded(location);
     }
 }

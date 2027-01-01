@@ -1,13 +1,13 @@
-# RTX Remix for Minecraft 26.3
+# RTX Remix for Minecraft 26.4.1
 
 **English** | [日本語](README.ja.md)
 
-Play Minecraft Java Edition 26.3 with real-time path tracing on a GeForce RTX
+Play Minecraft Java Edition 26.4.1 with real-time path tracing on a GeForce RTX
 GPU, powered by NVIDIA RTX Remix.
 
 This is a community fork of NVIDIA's
 [RTX Remix for Minecraft](https://github.com/NVIDIAGameWorks/rtx-remix-minecraft),
-which targets Minecraft 1.21.1. The fork ports it to 26.3 and gives it its own
+which targets Minecraft 1.21.1. The fork ports it to 26.4.1 and gives it its own
 sky, clouds, lens effects and rain. NVIDIA does not maintain or support this
 fork; report its problems [here](https://github.com/kazumasa200/rtx-remix-minecraft-26-3/issues),
 not upstream.
@@ -84,7 +84,7 @@ Three areas have had less attention than the rest:
   Distant Horizons 3.4.1 and 3.5.0 are the tested companions.
 - **A full playthrough.** Blocks, mobs, dimensions, and situations the showcase
   never reaches have had less care, and some will look wrong or run slowly.
-- **Other versions.** It targets Minecraft 26.3 only. For 1.21.1, use
+- **Other versions.** It targets Minecraft 26.4.1 only. For 1.21.1, use
   [upstream](https://github.com/NVIDIAGameWorks/rtx-remix-minecraft).
 
 If something breaks, [report it](docs/PLAYING.md#reporting-a-bug); if you can
@@ -107,7 +107,7 @@ The step-by-step version, with launcher advice and troubleshooting, is in
 ## Requirements
 
 - Windows 10 or 11, x64. This fork's releases carry no ARM64 build.
-- Minecraft Java Edition 26.3, on a Microsoft account that owns the game.
+- Minecraft Java Edition 26.4.1, on a Microsoft account that owns the game.
 - A GeForce RTX 30-series or newer GPU with NVIDIA driver 616.92 or newer.
 - About 5 GB of free disk space while installing; about 3 GB stays in use.
 - An internet connection while the installer runs.

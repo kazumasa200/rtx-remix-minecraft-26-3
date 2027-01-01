@@ -11,14 +11,14 @@ import static org.junit.jupiter.api.Assertions.*;
 class ImmediatelyFastMixinPluginTest {
     @Test
     void supportsTheQualifiedReleaseIncludingBuildMetadata() throws Exception {
-        assertTrue(ImmediatelyFastMixinPlugin.supports(Version.parse("1.17.1")));
-        assertTrue(ImmediatelyFastMixinPlugin.supports(Version.parse("1.17.1+26.3")));
+        assertTrue(ImmediatelyFastMixinPlugin.supports(Version.parse("1.18.1")));
+        assertTrue(ImmediatelyFastMixinPlugin.supports(Version.parse("1.18.1+26.4.1")));
     }
 
     @Test
     void untestedAndPrereleaseVersionsDoNotApplyInternalApiHooks() throws Exception {
-        for (String version : new String[] {"1.17.1-alpha", "1.17.1-alpha+26.3", "1.17.0",
-                "1.17.2", "99.0.0", "development", "1.17.1.1"}) {
+        for (String version : new String[] {"1.18.1-alpha", "1.18.1-alpha+26.4.1", "1.17.1", "1.18.0",
+                "1.18.2", "99.0.0", "development", "1.18.1.1"}) {
             assertFalse(ImmediatelyFastMixinPlugin.supports(Version.parse(version)), version);
         }
     }

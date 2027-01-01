@@ -33,12 +33,6 @@ public final class GlyphPageMirror {
 
     private static final int CHANNELS = 4;
 
-    /** Implemented by the glyph atlas texture, so the page is reachable from the texture object. */
-    public interface Owner {
-        GlyphPageMirror rtxremix$glyphPageMirror();
-        void rtxremix$releaseGlyphPageMirror();
-    }
-
     /**
      * Shared by every page so that a page re-created under the same texture id after a
      * font reload is newer than the page it replaces: its consumer must re-upload rather

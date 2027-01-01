@@ -1,10 +1,10 @@
-# RTX Remix for Minecraft 26.3
+# RTX Remix for Minecraft 26.4.1
 
 [English](README.md) | **日本語**
 
-GeForce RTX の GPU で、Minecraft Java Edition 26.3 をリアルタイムのパストレーシングで遊べるようにする Fabric の Mod です。描画には NVIDIA RTX Remix を使います。
+GeForce RTX の GPU で、Minecraft Java Edition 26.4.1 をリアルタイムのパストレーシングで遊べるようにする Fabric の Mod です。描画には NVIDIA RTX Remix を使います。
 
-このリポジトリは、NVIDIA の [RTX Remix for Minecraft](https://github.com/NVIDIAGameWorks/rtx-remix-minecraft)（Minecraft 1.21.1 向け）を有志がフォークしたものです。26.3 に移植し、空、雲、レンズの効果、雨を独自に作り込んでいます。NVIDIA はこのフォークの保守もサポートもしていません。不具合は上流ではなく、[このリポジトリの Issues](https://github.com/kazumasa200/rtx-remix-minecraft-26-3/issues) に報告してください。
+このリポジトリは、NVIDIA の [RTX Remix for Minecraft](https://github.com/NVIDIAGameWorks/rtx-remix-minecraft)（Minecraft 1.21.1 向け）を有志がフォークしたものです。26.4.1 に移植し、空、雲、レンズの効果、雨を独自に作り込んでいます。NVIDIA はこのフォークの保守もサポートもしていません。不具合は上流ではなく、[このリポジトリの Issues](https://github.com/kazumasa200/rtx-remix-minecraft-26-3/issues) に報告してください。
 
 ![アンバウンドの雲と太陽の光芒、水面のきらめき](docs/images/water-glint.webp)
 
@@ -32,7 +32,7 @@ GeForce RTX の GPU で、Minecraft Java Edition 26.3 をリアルタイムの�
 
 ## このフォークで加えたもの
 
-- Minecraft 26.3 への移植: バニラのレンダーステートとフレームグラフの仕組みに合わせて移植しました。
+- Minecraft 26.4.1 への移植: バニラのレンダーステートとフレームグラフの仕組みに合わせて移植しました。
 - 物理に沿った空: エアロゾルとオゾンを含む実測の値と多重散乱で大気を計算するので、晴れた空は天頂ほど濃い青に、地平線ほど白くなります。雨上がりの虹、高い空の巻雲、北のオーロラも出ます。
 - 立体的な雲: アンバウンドは地平線まで画素ごとに描く柔らかい雲で、日の当たる上面は白く、底は灰色になり、地面に影を落とします。雲の中にも飛び込めます。リイマジンドは大きく丸いブロック状の雲です。
 - レンズの効果: 照準の先にピントを合わせる軽い被写界深度、レンズフレアと太陽の光芒、遠景のかすみ、波立つ水面のきらめきを加えました。
@@ -50,7 +50,7 @@ GeForce RTX の GPU で、Minecraft Java Edition 26.3 をリアルタイムの�
 
 - ほかの Mod との組み合わせ: ほかの Mod と一緒に試した範囲は狭く、描画やチャンクの読み込みを変える Mod とは競合しやすいはずです。一緒に確かめているのは Distant Horizons 3.4.1 と 3.5.0 だけです。
 - 通しのプレイ: ショーケースに出てこないブロック、モブ、ディメンション、場面にはあまり手が入っておらず、見た目がおかしかったり重かったりするものがあります。
-- ほかのバージョン: 対応は Minecraft 26.3 だけです。1.21.1 で遊ぶなら[上流](https://github.com/NVIDIAGameWorks/rtx-remix-minecraft)を使ってください。
+- ほかのバージョン: 対応は Minecraft 26.4.1 だけです。1.21.1 で遊ぶなら[上流](https://github.com/NVIDIAGameWorks/rtx-remix-minecraft)を使ってください。
 
 おかしな所を見つけたら[報告](docs/PLAYING.md#reporting-a-bug)してください。直せる方は「[開発に参加する](#開発に参加する)」を見てください。
 
@@ -69,7 +69,7 @@ GeForce RTX の GPU で、Minecraft Java Edition 26.3 をリアルタイムの�
 ## 動かすのに必要なもの
 
 - Windows 10 か 11（x64）。このフォークのリリースに ARM64 版はありません。
-- Minecraft Java Edition 26.3 と、それを持っている Microsoft アカウント
+- Minecraft Java Edition 26.4.1 と、それを持っている Microsoft アカウント
 - GeForce RTX 30 シリーズ以降の GPU と、NVIDIA ドライバー 616.92 以降
 - インストール中に約 5 GB の空き容量（インストール後に使うのは約 3 GB）
 - インストーラーを動かすあいだのインターネット接続

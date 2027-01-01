@@ -4,11 +4,12 @@
  */
 package com.nvidia.rtxremix.minecraft.block;
 
+import net.minecraft.util.CommonColors;
 import com.nvidia.rtxremix.minecraft.RtxRemixCommonMod;
 import com.nvidia.rtxremix.minecraft.light.BeaconBeam;
 import net.fabricmc.fabric.api.menu.v1.ExtendedMenuProvider;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.HolderLookup;
+import net.minecraft.core.HolderGetter;
 import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -217,7 +218,7 @@ public final class CopperBeaconBlockEntity extends BlockEntity
     public int getLensTint() {
         DyeColor color = dye.get(DataComponents.DYE);
         return color != null
-                ? CopperBeaconState.applySaturation(color.getTextureDiffuseColor(), saturation)
+                ? CopperBeaconState.applySaturation(CommonColors.TEXTURE_TINT_COLORS.pick(color), saturation)
                 : 0xFFFFFFFF;
     }
 
@@ -457,7 +458,7 @@ public final class CopperBeaconBlockEntity extends BlockEntity
     }
 
     @Override
-    public CompoundTag getUpdateTag(HolderLookup.Provider registryLookup) {
+    public CompoundTag getUpdateTag(HolderGetter.Provider registryLookup) {
         return saveWithoutMetadata(registryLookup);
     }
 

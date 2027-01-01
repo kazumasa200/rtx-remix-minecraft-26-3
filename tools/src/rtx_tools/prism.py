@@ -37,8 +37,8 @@ HEAP_SIZE = re.compile(r"(\d+)([kKmMgGtT]?)")
 HEAP_UNIT_BYTES = {"": 1, "k": 1 << 10, "m": 1 << 20, "g": 1 << 30, "t": 1 << 40}
 # Prism's default MinMemAlloc (Application::Application in launcher/Application.cpp).
 PRISM_MIN_HEAP_MIB = 512
-# The only Java major Prism's metadata lists for Minecraft 26.3 (compatibleJavaMajors in
-# https://meta.prismlauncher.org/v1/net.minecraft/26.3.json). Prism refuses any other, newer ones included, unless
+# The only Java major Prism's metadata lists for Minecraft 26.4.1 (compatibleJavaMajors in
+# https://meta.prismlauncher.org/v1/net.minecraft/26.4.1.json). Prism refuses any other, newer ones included, unless
 # IgnoreJavaCompatibility is set (VerifyJavaInstall::executeTask in launcher/minecraft/launch/VerifyJavaInstall.cpp).
 GAME_JAVA_MAJOR = 25
 PE_MACHINE_ARCH = {0x8664: "win64", 0xAA64: "arm64"}

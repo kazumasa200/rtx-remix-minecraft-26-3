@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(SodiumChunkSection.class)
 public abstract class SodiumChunkSectionMixin {
-    @Inject(method = {"renderGroup", "renderOit"}, at = @At("HEAD"), cancellable = true)
+    @Inject(method = "render", at = @At("HEAD"), cancellable = true)
     private void rtxremix$skipRasterTerrain(CallbackInfo ci) {
         if (SodiumCapture.enabled()) ci.cancel();
     }
