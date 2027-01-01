@@ -37,7 +37,7 @@ body:
         Include the world, the place, the time of day, and the weather when
         they matter.
       placeholder: |
-        1. Launch the NVIDIA RTX Remix for Minecraft profile
+        1. Launch the NVIDIA RTX Remix for Minecraft 26.4.1 profile
         2. ...
     validations:
       required: true
@@ -49,7 +49,7 @@ body:
       description: >-
         The full file name from the mods folder in your game directory. It
         carries the version and the build, and identifies the exact code.
-      placeholder: rtx-remix-renderer-0.4.0-pre.18-<stamp>-<hash>.jar
+      placeholder: rtx-remix-renderer-0.4.0-pre.18-mc26.4.1-<stamp>-<hash>.jar
     validations:
       required: true
 

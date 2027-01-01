@@ -130,8 +130,8 @@ param(
 $ErrorActionPreference = 'Continue'
 
 # --- Constants (kept in sync with build.gradle / rtxremix-java) ---
-$script:APP_VERSION          = '0.4.0-pre.18'
-$script:PRISM_INSTANCE_NAME  = 'NVIDIA RTX Remix for Minecraft'
+$script:APP_VERSION          = '0.4.0-pre.18-mc26.4.1'
+$script:PRISM_INSTANCE_NAME  = 'NVIDIA RTX Remix for Minecraft 26.4.1'
 # Legacy instance names kept for backward detection only; prior installs
 # used shorter / differently-worded names. Ordered newest-to-oldest.
 $script:PRISM_INSTANCE_LEGACY_NAMES = @(
@@ -155,7 +155,7 @@ $script:FABRIC_INSTALLER_VER = '1.0.1'
 $script:FABRIC_PROFILE_KEY   = "fabric-loader-$($script:MC_VERSION)"
 $script:FABRIC_VERSION_ID    = "fabric-loader-$($script:FABRIC_LOADER_VER)-$($script:MC_VERSION)"
 # User-facing display label for the MS launcher profile.
-$script:FABRIC_PROFILE_NAME  = 'NVIDIA RTX Remix for Minecraft'
+$script:FABRIC_PROFILE_NAME  = 'NVIDIA RTX Remix for Minecraft 26.4.1'
 
 # Fallback Prism version used when all "latest" lookups fail (GitHub API
 # rate-limited AND Atom feed unreachable). Bump periodically as part of a

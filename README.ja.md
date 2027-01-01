@@ -62,7 +62,7 @@ GeForce RTX の GPU で、Minecraft Java Edition 26.4.1 をリアルタイムの
 
 1. リリースの ZIP を展開する
 2. `install.bat` をダブルクリックし、メニューに沿って進める
-3. ランチャーで **NVIDIA RTX Remix for Minecraft** のプロファイルを起動する
+3. ランチャーで **NVIDIA RTX Remix for Minecraft 26.4.1** のプロファイルを起動する
 
 ランチャーの選び方や困ったときの対処を含む詳しい手順は [Playing](docs/PLAYING.md)（英語）にあります。
 

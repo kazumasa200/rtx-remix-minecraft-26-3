@@ -40,7 +40,7 @@ in other worlds and resource packs.
 
 ## What This Fork Adds
 
-- **Minecraft 26.3.** The port follows vanilla's render-state and frame-graph
+- **Minecraft 26.4.1.** The port follows vanilla's render-state and frame-graph
   pipeline.
 - **A physically based sky.** The atmosphere is computed from measured values,
   aerosols and ozone included, with multiple scattering, so a clear sky
@@ -99,7 +99,7 @@ Download the release archive from the
 
 1. Extract the release archive.
 2. Double-click `install.bat` and follow the menu.
-3. Launch the **NVIDIA RTX Remix for Minecraft** profile from your launcher.
+3. Launch the **NVIDIA RTX Remix for Minecraft 26.4.1** profile from your launcher.
 
 The step-by-step version, with launcher advice and troubleshooting, is in
 [Playing](docs/PLAYING.md).

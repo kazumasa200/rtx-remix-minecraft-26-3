@@ -88,7 +88,7 @@ switch ($Action) {
 }
 """
 PROMPTED = "Confirm-YesNo:"
-INSTANCE_NAME = "NVIDIA RTX Remix for Minecraft"
+INSTANCE_NAME = "NVIDIA RTX Remix for Minecraft 26.4.1"
 # instance.cfg as Initialize-PrismInstance creates it.
 NEW_INSTANCE = f"InstanceType=OneSix\r\nname={INSTANCE_NAME}\r\nJavaVersion=25"
 USER_MEMORY = "OverrideMemory=true\r\nMinMemAlloc=1024\r\nMaxMemAlloc=8192\r\n"

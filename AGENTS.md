@@ -14,7 +14,9 @@ three layers.
 This is a fork that ports the upstream 1.21.1 mod to Minecraft 26 and adds its
 own rendering features. Its main line is the branch `26.3`; this branch (`26.4`)
 carries it to Minecraft 26.4.1. Changes that are not about 26.4.1 land on `26.3`
-and are merged into this branch, never the other way. `PORTING.md` (Japanese) records what
+and are merged into this branch, never the other way. Its installer names the Prism
+instance and the launcher profile after 26.4.1, or it would move a 26.3 instance and
+its worlds to the new version. `PORTING.md` (Japanese) records what
 the port changed and why, feature by feature. It is ignored by git because it
 holds machine-local paths, so it exists only in the maintainer's checkout.
 

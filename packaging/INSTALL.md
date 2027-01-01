@@ -1,13 +1,13 @@
 # RTX Remix for Minecraft
 
-This archive installs a Fabric mod that renders Minecraft Java Edition 26.3
+This archive installs a Fabric mod that renders Minecraft Java Edition 26.4.1
 through NVIDIA RTX Remix. It sets up a launcher, Java,
 Fabric, the mod, and the RTX Remix runtime for you.
 
 ## What You Need
 
 - Windows 10 or 11, x64 or ARM64.
-- Minecraft Java Edition 26.3, on a Microsoft account that owns the game.
+- Minecraft Java Edition 26.4.1, on a Microsoft account that owns the game.
 - A GeForce RTX 30-series or newer GPU with NVIDIA driver 616.92 or newer.
 - About 5 GB of free disk space while installing; about 3 GB stays in use.
 - An internet connection while the installer runs.
@@ -23,7 +23,7 @@ Fabric, the mod, and the RTX Remix runtime for you.
 3. **Sign in** to your Microsoft account in Prism Launcher
 
 4. Play
-    * In Prism Launcher, double-click the 'NVIDIA RTX Remix for Minecraft' instance
+    * In Prism Launcher, double-click the 'NVIDIA RTX Remix for Minecraft 26.4.1' instance
     * *Note: if the instance is missing, press F5 to refresh*
     * *Note: on the very first launch, RTX Remix compiles its shaders before showing the world (one time only). See First Launch.*
 
@@ -39,7 +39,7 @@ Fabric, the mod, and the RTX Remix runtime for you.
     * Choose 'Install' -> 'Microsoft Launcher' (this will set up the mod automatically)
 
 5. Play
-    * In Minecraft Launcher, on the 'Minecraft: Java Edition' tab: **choose** 'NVIDIA RTX Remix for Minecraft' from the installation list, and hit 'Play'
+    * In Minecraft Launcher, on the 'Minecraft: Java Edition' tab: **choose** 'NVIDIA RTX Remix for Minecraft 26.4.1' from the installation list, and hit 'Play'
     * *Note: on the very first launch, RTX Remix compiles its shaders before showing the world (one time only). See First Launch.*
 
 ---
@@ -52,7 +52,7 @@ one showcase world, built for this project by BlockWorks
 looks and runs best. It ships with known issues, tracked at
 <https://github.com/kazumasa200/rtx-remix-minecraft-26-3/issues>, and there are
 bugs yet to be found. It has had limited testing alongside other
-mods, it targets Minecraft 26.3 only, and blocks, mobs, dimensions, and
+mods, it targets Minecraft 26.4.1 only, and blocks, mobs, dimensions, and
 situations the showcase never reaches have had less care. When something
 breaks, report it (see below); that is how it gets fixed.
 
@@ -98,7 +98,7 @@ launch.
    the path the installer prints when it finishes. Sign in to your Microsoft
    account if you have not already. In Prism this is Accounts, then Manage
    Accounts, then Add Microsoft.
-6. Start the game. Select the **NVIDIA RTX Remix for Minecraft** instance in
+6. Start the game. Select the **NVIDIA RTX Remix for Minecraft 26.4.1** instance in
    Prism, or the profile of the same name in the Microsoft launcher.
 
 `INSTALLER_REFERENCE.md` covers the rest: the modes, every flag, headless and
@@ -183,9 +183,9 @@ installed for you, listing only the ones that are actually on disk.
 Everything is under the game folder, which is:
 
 - Prism, when the installer downloaded a portable copy:
-  `%LOCALAPPDATA%\RtxRemixMinecraft\PrismLauncher\instances\NVIDIA RTX Remix for Minecraft\.minecraft\`
+  `%LOCALAPPDATA%\RtxRemixMinecraft\PrismLauncher\instances\NVIDIA RTX Remix for Minecraft 26.4.1\.minecraft\`
 - Prism, when you already had it: the same
-  `instances\NVIDIA RTX Remix for Minecraft\.minecraft\` path under your own
+  `instances\NVIDIA RTX Remix for Minecraft 26.4.1\.minecraft\` path under your own
   Prism data folder, usually `%APPDATA%\PrismLauncher\`
 - Microsoft launcher: `%APPDATA%\.minecraft\`
 
