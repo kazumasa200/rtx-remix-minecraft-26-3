@@ -11,6 +11,8 @@ also part of every mod file name.
 
 ## Unreleased
 
+## 0.4.0-pre.18 - 2027-01-01
+
 ### Fixed
 
 - RTX starts on Windows 10 again. The runtime in 0.4.0-pre.16 and 0.4.0-pre.17
